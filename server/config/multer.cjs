@@ -46,6 +46,7 @@ const getFileCategory = (req) => {
     exhibition: "exhibition",
     gallery: "gallery",
     partner: "partner",
+    logo: "logo",
     general: "gallery", // fallback to gallery for general files
   };
 

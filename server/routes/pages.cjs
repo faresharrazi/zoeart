@@ -1,5 +1,6 @@
 const express = require("express");
 const { query } = require("../config/database.cjs");
+const imageService = require("../services/imageService.cjs");
 const { authenticateToken } = require("../middleware/auth.cjs");
 const {
   asyncHandler,
@@ -96,12 +97,28 @@ router.get(
   })
 );
 
+// An uploaded image: a Cloudinary or stored-file URL. null means "use the
+// logo that ships with the site".
+const isImageUrlOrNull = (value) =>
+  value === null ||
+  (typeof value === "string" &&
+    value.length <= 500 &&
+    (/^https:\/\/res\.cloudinary\.com\//.test(value) ||
+      /^\/api\/files?\/\d+$/.test(value)));
+
 // Settings a page can store in its `content`, each with the values it accepts
 const PAGE_SETTINGS = {
   // Seconds before the home page photos change
   slideSeconds: (value) =>
     typeof value === "number" && value >= 2 && value <= 30,
+  // The gallery's logo (header, footer, admin), kept with the home settings
+  logoUrl: isImageUrlOrNull,
+  // White version shown over the home page photos
+  logoLightUrl: isImageUrlOrNull,
 };
+
+// Settings that hold an uploaded image, deleted once nothing uses them
+const IMAGE_SETTINGS = ["logoUrl", "logoLightUrl"];
 
 // Update page content (admin only)
 router.put(
@@ -133,6 +150,19 @@ router.put(
       throw new ValidationError("Nothing to update");
     }
 
+    // Images a setting is about to stop using, deleted after the update
+    let replacedImages = [];
+    if (content && IMAGE_SETTINGS.some((key) => key in content)) {
+      const { rows } = await query(
+        "SELECT content FROM page_content WHERE page_name = $1",
+        [pageName]
+      );
+      const before = rows[0]?.content || {};
+      replacedImages = IMAGE_SETTINGS.filter(
+        (key) => key in content && before[key] && before[key] !== content[key]
+      ).map((key) => before[key]);
+    }
+
     const result = await query(
       `UPDATE page_content 
      SET ${Object.keys(updateData)
@@ -152,6 +182,7 @@ router.put(
       throw new NotFoundError("Page not found");
     }
 
+    await imageService.deleteUnusedImages(replacedImages);
     res.json(result.rows[0]);
   })
 );

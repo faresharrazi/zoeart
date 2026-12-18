@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ExternalLink, LogOut, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SessionUser } from "@/types/api";
+import Logo from "../Logo";
 import { IconAction } from "./AdminUI";
 import { SECTION_GROUPS, type SectionId } from "./adminSections";
 
@@ -14,13 +15,7 @@ interface AdminSidebarProps {
 
 const Brand = () => (
   <Link to="/admin" className="flex items-center gap-3 rounded-md">
-    <img
-      src="/logo/logo-menu.png"
-      alt=""
-      width={245}
-      height={144}
-      className="h-6 w-auto"
-    />
+    <Logo className="h-6 max-w-24" />
     <span className="leading-tight">
       <span className="block text-[13px] font-semibold tracking-tight text-ink">
         Aether Art Space

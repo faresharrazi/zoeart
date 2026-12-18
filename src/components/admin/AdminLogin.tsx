@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import type { SessionUser } from "@/types/api";
+import Logo from "../Logo";
 
 interface AdminLoginProps {
   onLogin: (token: string, user: SessionUser) => void;
@@ -41,13 +42,7 @@ const AdminLogin = ({ onLogin }: AdminLoginProps) => {
     <main className="flex min-h-screen bg-canvas px-4">
       <div className="m-auto w-full max-w-sm py-12">
         <div className="mb-8 flex flex-col items-center text-center">
-          <img
-            src="/logo/logo-menu.png"
-            alt=""
-            width={245}
-            height={144}
-            className="h-9 w-auto"
-          />
+          <Logo className="h-9 max-w-48" />
           <p className="mt-4 text-[13px] font-medium tracking-[0.24em] text-ink">
             AETHER ART SPACE
           </p>

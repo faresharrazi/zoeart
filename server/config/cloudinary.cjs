@@ -52,6 +52,14 @@ const uploadOptions = {
     fetch_format: "auto",
   },
 
+  // Options for the gallery's own logo
+  logo: {
+    folder: "zoeart/logo",
+    resource_type: "auto",
+    quality: "auto",
+    fetch_format: "auto",
+  },
+
   // Options for hero images
   hero: {
     folder: "zoeart/hero",
