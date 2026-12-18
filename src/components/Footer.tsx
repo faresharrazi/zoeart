@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { usePageDataFromDB } from "@/hooks/usePageDataFromDB";
 import { instagramUrl, mapsUrl } from "@/lib/contact";
 import { imageUrl } from "@/lib/images";
+import Logo from "./Logo";
 
 const FooterHeading = ({ children }: { children: React.ReactNode }) => (
   <h2 className="eyebrow text-mist mb-4">{children}</h2>
@@ -71,13 +72,7 @@ const Footer = () => {
         <div className="grid gap-10 text-center lg:grid-cols-12 lg:gap-12 lg:text-left">
           <div className="flex flex-col items-center gap-4 lg:col-span-4 lg:items-start">
             <Link to="/" aria-label="Aether Art Space, home">
-              <img
-                src="/logo/logo-menu.png"
-                alt=""
-                width={245}
-                height={144}
-                className="h-9 w-auto"
-              />
+              <Logo className="h-9 max-w-48" />
             </Link>
             {homeSettings?.description && (
               <p className="max-w-xs text-sm leading-relaxed text-stone">

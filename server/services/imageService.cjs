@@ -13,6 +13,7 @@ const CLOUDINARY_OPTIONS_BY_CATEGORY = {
   artist_profile: uploadOptions.artist,
   hero_image: uploadOptions.hero,
   partner: uploadOptions.partner,
+  logo: uploadOptions.logo,
 };
 
 // Images stored in Postgres are referenced as /api/files/<id> (older records
@@ -110,6 +111,7 @@ class ImageService {
          UNION ALL SELECT 1 FROM artists WHERE profile_image = $1
          UNION ALL SELECT 1 FROM hero_images WHERE cloudinary_url = $1
          UNION ALL SELECT 1 FROM partners WHERE logo_url = $1
+         UNION ALL SELECT 1 FROM page_content WHERE content->>'logoUrl' = $1 OR content->>'logoLightUrl' = $1
          UNION ALL SELECT 1 FROM articles WHERE featured_image = $1 OR position($1 in content) > 0
          UNION ALL SELECT 1 FROM about_blocks WHERE position($1 in content) > 0
        ) AS used`,

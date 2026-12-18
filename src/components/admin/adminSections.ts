@@ -3,6 +3,7 @@ import {
   CalendarDays,
   Clock,
   Handshake,
+  Image,
   Link2,
   Mail,
   Newspaper,
@@ -31,6 +32,7 @@ export const SECTION_GROUPS = [
     label: "Website",
     items: [
       { id: "pages", label: "Pages", icon: PanelsTopLeft },
+      { id: "logo", label: "Logo", icon: Image },
       { id: "contact", label: "Contact & hours", icon: Clock },
       { id: "partners", label: "Partners", icon: Handshake },
     ],

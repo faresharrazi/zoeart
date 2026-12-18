@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import { usePageDataFromDB } from "@/hooks/usePageDataFromDB";
 import { cn } from "@/lib/utils";
+import Logo from "./Logo";
 
 // `page` is the page_content entry whose visibility controls the link
 const NAV_LINKS = [
@@ -72,16 +73,9 @@ const Navigation = ({ overlay = false }: { overlay?: boolean }) => {
           className="mx-auto max-w-[1360px] px-6 md:px-10 h-[72px] flex items-center justify-between gap-4"
         >
           <Link to="/" className="flex min-w-0 items-center gap-2.5 sm:gap-3.5">
-            <img
-              src={
-                transparent
-                  ? "/logo/logo-menu-white.png"
-                  : "/logo/logo-menu.png"
-              }
-              alt=""
-              width={245}
-              height={144}
-              className="h-6 w-auto shrink-0 sm:h-7"
+            <Logo
+              light={transparent}
+              className="h-6 max-w-32 shrink-0 sm:h-7 sm:max-w-40"
             />
             <span className="whitespace-nowrap text-[12px] font-medium tracking-[0.2em] sm:text-[13px] sm:tracking-[0.24em]">
               AETHER ART SPACE

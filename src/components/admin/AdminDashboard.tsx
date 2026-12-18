@@ -12,6 +12,7 @@ import ContactManagement from "./contact/ContactManagement";
 import UserManagement from "./UserManagement";
 import UsefulLinks from "./UsefulLinks";
 import PartnersManagement from "./PartnersManagement";
+import LogoManagement from "./LogoManagement";
 import AnalyticsDashboard from "./analytics/AnalyticsDashboard";
 import type { SessionUser } from "@/types/api";
 
@@ -22,6 +23,7 @@ const SECTIONS: Record<SectionId, ComponentType> = {
   artists: ArtistManagement,
   artworks: ArtworkManagement,
   pages: PageContentManagement,
+  logo: LogoManagement,
   contact: ContactManagement,
   partners: PartnersManagement,
   newsletter: NewsletterManagement,

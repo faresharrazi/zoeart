@@ -1,5 +1,6 @@
 import { createContext } from "react";
 import type { ContactInfo, OpeningHour, PageEntry, Partner } from "@/types/api";
+import type { SiteLogo } from "@/lib/logo";
 
 export interface PageDataValue {
   pageData: Record<string, PageEntry | undefined>;
@@ -11,7 +12,11 @@ export interface PageDataValue {
     title?: string;
     description?: string;
     slideSeconds?: unknown;
+    logoUrl?: unknown;
+    logoLightUrl?: unknown;
   } | null;
+  /** The gallery's logo, uploaded in the admin or the default one */
+  siteLogo: SiteLogo;
   loading: boolean;
   error: string | null;
   refreshPageData: () => Promise<void>;
