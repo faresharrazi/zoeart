@@ -127,13 +127,14 @@ const Footer = () => {
                 const logo = (
                   <img
                     src={imageUrl(partner.logo_url, {
-                      width: 200,
-                      height: 200,
+                      width: 240,
+                      height: 240,
+                      trim: true,
                     })}
                     alt={partner.name}
                     title={partner.name}
                     loading="lazy"
-                    className="h-11 w-auto object-contain grayscale opacity-75 transition hover:grayscale-0 hover:opacity-100 md:h-12"
+                    className="h-11 w-auto max-w-28 object-contain grayscale opacity-75 transition hover:grayscale-0 hover:opacity-100 md:h-12 md:max-w-32"
                   />
                 );
                 return (

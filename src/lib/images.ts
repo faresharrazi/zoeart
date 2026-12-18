@@ -8,6 +8,8 @@ interface ImageOptions {
   height?: number;
   /** "fill" crops to the exact box; "limit" only scales down. */
   crop?: "fill" | "limit";
+  /** Cut off empty or plain-colored margins around the picture first. */
+  trim?: boolean;
 }
 
 export const isCloudinaryUrl = (url: string | null | undefined) =>
@@ -16,7 +18,7 @@ export const isCloudinaryUrl = (url: string | null | undefined) =>
 /** URL of an image resized for display (WebP/AVIF and auto quality). */
 export const imageUrl = (
   url: string | null | undefined,
-  { width, height, crop = "limit" }: ImageOptions = {}
+  { width, height, crop = "limit", trim = false }: ImageOptions = {}
 ): string => {
   if (!url) return "";
   const match = url.match(CLOUDINARY_UPLOAD);
@@ -30,7 +32,9 @@ export const imageUrl = (
   ]
     .filter(Boolean)
     .join(",");
-  return `${match[1]}${transformation}/${match[2]}`;
+  // Trimming runs as its own step, before the resize.
+  const trimStep = trim ? "e_trim:10/" : "";
+  return `${match[1]}${trimStep}${transformation}/${match[2]}`;
 };
 
 /** srcSet with several widths, for responsive <img> elements. */
