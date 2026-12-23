@@ -10,6 +10,8 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiClient } from "@/lib/apiClient";
+import { PERSON_TYPES, personPath } from "@/lib/people";
+import type { PersonType } from "@/types/api";
 import {
   AdminPage,
   ConfirmDelete,
@@ -20,25 +22,16 @@ import {
   ListRow,
   ResultCount,
   SearchField,
+  SectionDescription,
   StatusBadge,
   Thumb,
 } from "../AdminUI";
+import type { PersonData } from "./PersonForm";
 
-interface Artist {
-  id: string;
-  name: string;
-  slug: string;
-  specialty: string;
-  bio: string;
-  profileImage: string;
-  socialMedia: Record<string, string>;
-  assignedArtworks: string[];
-  isVisible: boolean;
-}
-
-interface ArtistListProps {
-  artists: Artist[];
-  onEdit: (artist: Artist) => void;
+interface PersonListProps {
+  type: PersonType;
+  people: PersonData[];
+  onEdit: (person: PersonData) => void;
   onAdd: () => void;
   onRefresh: () => void;
   onToggleVisibility: (id: string, isVisible: boolean) => void;
@@ -53,56 +46,60 @@ const initials = (name: string) =>
     .toUpperCase()
     .slice(0, 2);
 
-/** Profile photo, or the artist's initials when there is none. */
-const ArtistAvatar = ({ artist }: { artist: Artist }) =>
-  artist.profileImage ? (
-    <Thumb src={artist.profileImage} shape="round" />
+/** Profile photo, or the person's initials when there is none. */
+const PersonAvatar = ({ person }: { person: PersonData }) =>
+  person.profileImage ? (
+    <Thumb src={person.profileImage} shape="round" />
   ) : (
     <span
       className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-mist"
       aria-hidden="true"
     >
-      {initials(artist.name)}
+      {initials(person.name)}
     </span>
   );
 
-const ArtistList = ({
-  artists,
+/** All artists or board members, with search and filters. */
+const PersonList = ({
+  type,
+  people,
   onEdit,
   onAdd,
   onRefresh,
   onToggleVisibility,
-}: ArtistListProps) => {
+}: PersonListProps) => {
   const { toast } = useToast();
+  const { one, many, title, section, specialtyLabel } = PERSON_TYPES[type];
+  const specialtyName = specialtyLabel.toLowerCase();
   const [searchTerm, setSearchTerm] = useState("");
   const [visibilityFilter, setVisibilityFilter] = useState<string>("all");
   const [specialtyFilter, setSpecialtyFilter] = useState<string>("all");
 
-  const handleDelete = async (artist: Artist) => {
+  const handleDelete = async (person: PersonData) => {
     try {
-      await apiClient.deleteArtist(parseInt(artist.id));
+      await apiClient.deletePerson(type, parseInt(person.id));
       onRefresh();
-      toast({ title: `${artist.name} deleted` });
+      toast({ title: `${person.name} deleted` });
     } catch (error) {
-      console.error("Error deleting artist:", error);
-      toast({ title: "Couldn't delete the artist", variant: "destructive" });
+      console.error(`Error deleting ${one}:`, error);
+      toast({ title: `Couldn't delete the ${one}`, variant: "destructive" });
     }
   };
 
-  const handleToggleVisibility = async (artist: Artist) => {
-    const isVisible = !artist.isVisible;
+  const handleToggleVisibility = async (person: PersonData) => {
+    const isVisible = !person.isVisible;
     try {
-      await apiClient.updateArtist(parseInt(artist.id), {
+      await apiClient.updatePerson(type, parseInt(person.id), {
         is_visible: isVisible,
       });
-      onToggleVisibility(artist.id, isVisible);
+      onToggleVisibility(person.id, isVisible);
       toast({
         title: isVisible
-          ? `${artist.name} is now on the website`
-          : `${artist.name} is now hidden`,
+          ? `${person.name} is now on the website`
+          : `${person.name} is now hidden`,
       });
     } catch (error) {
-      console.error("Error toggling artist visibility:", error);
+      console.error(`Error toggling ${one} visibility:`, error);
       toast({
         title: "Couldn't change the visibility",
         variant: "destructive",
@@ -111,25 +108,25 @@ const ArtistList = ({
   };
 
   const search = searchTerm.toLowerCase();
-  const filteredArtists = artists.filter((artist) => {
-    const matchesSearch = [artist.name, artist.specialty, artist.bio].some(
+  const filteredPeople = people.filter((person) => {
+    const matchesSearch = [person.name, person.specialty, person.bio].some(
       (text) => text.toLowerCase().includes(search)
     );
 
     const matchesVisibility =
       visibilityFilter === "all" ||
-      (visibilityFilter === "visible" && artist.isVisible) ||
-      (visibilityFilter === "hidden" && !artist.isVisible);
+      (visibilityFilter === "visible" && person.isVisible) ||
+      (visibilityFilter === "hidden" && !person.isVisible);
 
     const matchesSpecialty =
       specialtyFilter === "all" ||
-      artist.specialty.toLowerCase().includes(specialtyFilter.toLowerCase());
+      person.specialty.toLowerCase().includes(specialtyFilter.toLowerCase());
 
     return matchesSearch && matchesVisibility && matchesSpecialty;
   });
 
   const specialties = [
-    ...new Set(artists.map((a) => a.specialty).filter(Boolean)),
+    ...new Set(people.map((a) => a.specialty).filter(Boolean)),
   ].sort((a, b) => a.localeCompare(b));
   const filtered =
     searchTerm !== "" ||
@@ -138,12 +135,16 @@ const ArtistList = ({
 
   return (
     <AdminPage
-      title="Artists"
-      description="The artists shown on the Artists page, each with their own profile."
+      title={title}
+      description={
+        <SectionDescription page={section} title={title}>
+          The {many} shown on the {title} page, each with their own profile.
+        </SectionDescription>
+      }
       actions={
         <Button onClick={onAdd}>
           <Plus aria-hidden="true" />
-          New artist
+          New {one}
         </Button>
       }
     >
@@ -151,7 +152,7 @@ const ArtistList = ({
         <SearchField
           value={searchTerm}
           onChange={setSearchTerm}
-          placeholder="Search artists"
+          placeholder={`Search ${many}`}
         />
         <div className="grid grid-cols-2 gap-3 sm:flex">
           <Select value={visibilityFilter} onValueChange={setVisibilityFilter}>
@@ -168,12 +169,12 @@ const ArtistList = ({
             <Select value={specialtyFilter} onValueChange={setSpecialtyFilter}>
               <SelectTrigger
                 className="bg-white sm:w-44"
-                aria-label="Specialty"
+                aria-label={specialtyLabel}
               >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Any specialty</SelectItem>
+                <SelectItem value="all">Any {specialtyName}</SelectItem>
                 {specialties.map((specialty) => (
                   <SelectItem key={specialty} value={specialty}>
                     {specialty}
@@ -187,9 +188,9 @@ const ArtistList = ({
 
       <div className="space-y-3">
         <ResultCount
-          shown={filteredArtists.length}
-          total={artists.length}
-          noun="artists"
+          shown={filteredPeople.length}
+          total={people.length}
+          noun={people.length === 1 ? one : many}
           onClear={
             filtered
               ? () => {
@@ -201,41 +202,41 @@ const ArtistList = ({
           }
         />
 
-        {filteredArtists.length === 0 ? (
+        {filteredPeople.length === 0 ? (
           <EmptyState
             icon={Users}
-            title={artists.length === 0 ? "No artists yet" : "No artists match"}
+            title={people.length === 0 ? `No ${many} yet` : `No ${many} match`}
             description={
-              artists.length === 0
-                ? "Add the first artist to show them on the website."
+              people.length === 0
+                ? `Add the first ${one} to show them on the website.`
                 : "Try another search or filter."
             }
             action={
-              artists.length === 0 && (
+              people.length === 0 && (
                 <Button onClick={onAdd}>
                   <Plus aria-hidden="true" />
-                  New artist
+                  New {one}
                 </Button>
               )
             }
           />
         ) : (
           <ListPanel>
-            {filteredArtists.map((artist) => {
-              const detail = artist.specialty || artist.bio;
+            {filteredPeople.map((person) => {
+              const detail = person.specialty || person.bio;
               return (
-                <ListRow key={artist.id}>
-                  <ArtistAvatar artist={artist} />
+                <ListRow key={person.id}>
+                  <PersonAvatar person={person} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                       <button
                         type="button"
-                        onClick={() => onEdit(artist)}
+                        onClick={() => onEdit(person)}
                         className="min-w-0 truncate text-left text-sm font-medium text-ink hover:underline focus-visible:underline focus-visible:outline-none"
                       >
-                        {artist.name}
+                        {person.name}
                       </button>
-                      {!artist.isVisible && (
+                      {!person.isVisible && (
                         <StatusBadge tone="muted" icon={EyeOff}>
                           Hidden
                         </StatusBadge>
@@ -248,38 +249,38 @@ const ArtistList = ({
                     )}
                   </div>
                   <div className="flex shrink-0 items-center">
-                    {artist.isVisible && artist.slug && (
+                    {person.isVisible && person.slug && (
                       <span className="hidden sm:inline-flex">
                         <IconLink
                           label="View on website"
                           icon={ExternalLink}
-                          href={`/artist/${artist.slug}`}
+                          href={personPath({ type, slug: person.slug })}
                         />
                       </span>
                     )}
                     <IconAction
                       label={
-                        artist.isVisible
+                        person.isVisible
                           ? "Hide from website"
                           : "Show on website"
                       }
-                      icon={artist.isVisible ? EyeOff : Eye}
-                      onClick={() => handleToggleVisibility(artist)}
+                      icon={person.isVisible ? EyeOff : Eye}
+                      onClick={() => handleToggleVisibility(person)}
                     />
                     <IconAction
                       label="Edit"
                       icon={Pencil}
-                      onClick={() => onEdit(artist)}
+                      onClick={() => onEdit(person)}
                     />
                     <ConfirmDelete
-                      title="Delete this artist?"
+                      title={`Delete this ${one}?`}
                       description={
                         <>
-                          {artist.name} will be removed from the website and the
+                          {person.name} will be removed from the website and the
                           admin. This can't be undone.
                         </>
                       }
-                      onConfirm={() => handleDelete(artist)}
+                      onConfirm={() => handleDelete(person)}
                     />
                   </div>
                 </ListRow>
@@ -292,4 +293,4 @@ const ArtistList = ({
   );
 };
 
-export default ArtistList;
+export default PersonList;

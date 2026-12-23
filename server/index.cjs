@@ -9,6 +9,7 @@ const {
   urlEncodedParser,
 } = require("./config/middleware.cjs");
 const { testConnection } = require("./config/database.cjs");
+const { EVENT_TYPES, PERSON_TYPES } = require("./config/contentTypes.cjs");
 const { authenticateToken } = require("./middleware/auth.cjs");
 
 // Import middleware
@@ -20,8 +21,8 @@ const {
 // Import routes
 const healthRoutes = require("./routes/health.cjs");
 const authRoutes = require("./routes/auth.cjs");
-const exhibitionRoutes = require("./routes/exhibitions.cjs");
-const artistRoutes = require("./routes/artists.cjs");
+const eventRoutes = require("./routes/events.cjs");
+const personRoutes = require("./routes/people.cjs");
 const artworkRoutes = require("./routes/artworks.cjs");
 const pageRoutes = require("./routes/pages.cjs");
 const newsletterRoutes = require("./routes/newsletter.cjs");
@@ -51,11 +52,25 @@ app.use(cors);
 app.use(jsonParser);
 app.use(urlEncodedParser);
 
+// Each type of event and person has its own address with the same routes:
+// /api/exhibitions, /api/conferences, /api/workshops, /api/artists, /api/board
+const contentRoutes = [
+  ...Object.entries(EVENT_TYPES).map(([type, { section }]) => [
+    section,
+    eventRoutes(type),
+  ]),
+  ...Object.entries(PERSON_TYPES).map(([type, { section }]) => [
+    section,
+    personRoutes(type),
+  ]),
+];
+
 // API Routes
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
-app.use("/api/exhibitions", exhibitionRoutes);
-app.use("/api/artists", artistRoutes);
+for (const [section, routes] of contentRoutes) {
+  app.use(`/api/${section}`, routes);
+}
 app.use("/api/artworks", artworkRoutes);
 app.use("/api/page-content", pageRoutes);
 app.use("/api/newsletter", newsletterRoutes);
@@ -76,8 +91,9 @@ app.use("/api/admin", authenticateToken, (req, res, next) => {
 });
 app.use("/api/admin/user", userRoutes);
 app.use("/api/admin/newsletter", newsletterRoutes);
-app.use("/api/admin/exhibitions", exhibitionRoutes);
-app.use("/api/admin/artists", artistRoutes);
+for (const [section, routes] of contentRoutes) {
+  app.use(`/api/admin/${section}`, routes);
+}
 app.use("/api/admin/artworks", artworkRoutes);
 app.use("/api/admin/pages", pageRoutes);
 app.use("/api/admin/files", fileRoutes);

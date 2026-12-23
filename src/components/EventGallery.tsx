@@ -2,14 +2,14 @@ import { useState } from "react";
 import ImageViewer from "@/components/ImageViewer";
 import { imageSrcSet, imageUrl } from "@/lib/images";
 
-interface ExhibitionGalleryProps {
+interface EventGalleryProps {
   images: string[];
-  /** Exhibition title, used in image descriptions */
+  /** Event title, used in image descriptions */
   title: string;
 }
 
-/** Grid of exhibition photos; each opens the full-screen viewer. */
-const ExhibitionGallery = ({ images, title }: ExhibitionGalleryProps) => {
+/** Grid of event photos; each opens the full-screen viewer. */
+const EventGallery = ({ images, title }: EventGalleryProps) => {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   if (images.length === 0) return null;
@@ -56,4 +56,4 @@ const ExhibitionGallery = ({ images, title }: ExhibitionGalleryProps) => {
   );
 };
 
-export default ExhibitionGallery;
+export default EventGallery;

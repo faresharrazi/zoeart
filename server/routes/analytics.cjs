@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const express = require("express");
 const { query } = require("../config/database.cjs");
+const { EVENT_TYPES, PERSON_TYPES } = require("../config/contentTypes.cjs");
 const { authenticateToken } = require("../middleware/auth.cjs");
 const { asyncHandler } = require("../middleware/errorHandler.cjs");
 
@@ -16,9 +17,28 @@ const router = express.Router();
 
 const TIME_ZONE = "Europe/Athens";
 
+const contentTypes = [
+  ...Object.values(EVENT_TYPES),
+  ...Object.values(PERSON_TYPES),
+];
+
+const STATIC_PAGES = {
+  "/": "Home",
+  // "/exhibitions", "/workshops", "/board"...
+  ...Object.fromEntries(
+    contentTypes.map(({ section, title }) => [`/${section}`, title])
+  ),
+  "/collection": "Collection",
+  "/about": "About",
+  "/contact": "Contact",
+};
+
 // Pages the site has; anything else (typos, probes) isn't recorded
-const TRACKED_PATH =
-  /^\/(?:|exhibitions|artists|collection|about|contact|(?:exhibition|artist|artwork)\/[a-z0-9-]{1,200})$/;
+const DETAIL_PATH = new RegExp(
+  `^/(?:${[...contentTypes.map((t) => t.detail), "artwork"].join("|")})/[a-z0-9-]{1,200}$`
+);
+const isTracked = (path) =>
+  Object.hasOwn(STATIC_PAGES, path) || DETAIL_PATH.test(path);
 
 const BOT =
   /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|headless|lighthouse|pingdom|uptime|monitor|curl|wget|python|axios|node-fetch|go-http-client|java\/|okhttp/i;
@@ -79,7 +99,7 @@ router.post(
         .toLowerCase()
         .replace(/\/+$/, "") || "/";
 
-    if (!userAgent || BOT.test(userAgent) || !TRACKED_PATH.test(path)) {
+    if (!userAgent || BOT.test(userAgent) || !isTracked(path)) {
       return res.status(204).end();
     }
 
@@ -139,31 +159,33 @@ const SOURCE_NAMES = [
 const sourceName = (host) =>
   SOURCE_NAMES.find(([pattern]) => pattern.test(host))?.[1] || host;
 
-const STATIC_PAGES = {
-  "/": "Home",
-  "/exhibitions": "Exhibitions",
-  "/artists": "Artists",
-  "/collection": "Collection",
-  "/about": "About",
-  "/contact": "Contact",
-};
-
-// Titles for /exhibition/…, /artist/… and /artwork/… paths
+// Titles for /exhibition/…, /artist/…, /artwork/… and similar paths
 const pageTitles = async (paths) => {
   const titles = { ...STATIC_PAGES };
   const lookups = [
-    ["exhibition", "exhibitions", "title"],
-    ["artist", "artists", "name"],
+    ...Object.entries(EVENT_TYPES).map(([type, { detail }]) => [
+      detail,
+      "events",
+      "title",
+      type,
+    ]),
+    ...Object.entries(PERSON_TYPES).map(([type, { detail }]) => [
+      detail,
+      "people",
+      "name",
+      type,
+    ]),
     ["artwork", "artworks", "title"],
   ];
-  for (const [prefix, table, column] of lookups) {
+  for (const [prefix, table, column, type] of lookups) {
     const slugs = paths
       .filter((p) => p.startsWith(`/${prefix}/`))
       .map((p) => p.slice(prefix.length + 2));
     if (slugs.length === 0) continue;
     const { rows } = await query(
-      `SELECT slug, ${column} AS title FROM ${table} WHERE slug = ANY($1)`,
-      [slugs]
+      `SELECT slug, ${column} AS title FROM ${table}
+       WHERE slug = ANY($1) ${type ? "AND type = $2" : ""}`,
+      type ? [slugs, type] : [slugs]
     );
     for (const row of rows) titles[`/${prefix}/${row.slug}`] = row.title.trim();
   }

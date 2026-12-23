@@ -106,9 +106,9 @@ class ImageService {
   async isReferenced(url) {
     const { rows } = await query(
       `SELECT EXISTS (
-         SELECT 1 FROM exhibitions WHERE featured_image = $1 OR gallery_images @> jsonb_build_array($1::text)
+         SELECT 1 FROM events WHERE featured_image = $1 OR gallery_images @> jsonb_build_array($1::text)
          UNION ALL SELECT 1 FROM artworks WHERE featured_image = $1 OR images @> jsonb_build_array($1::text)
-         UNION ALL SELECT 1 FROM artists WHERE profile_image = $1
+         UNION ALL SELECT 1 FROM people WHERE profile_image = $1
          UNION ALL SELECT 1 FROM hero_images WHERE cloudinary_url = $1
          UNION ALL SELECT 1 FROM partners WHERE logo_url = $1
          UNION ALL SELECT 1 FROM page_content WHERE content->>'logoUrl' = $1 OR content->>'logoLightUrl' = $1

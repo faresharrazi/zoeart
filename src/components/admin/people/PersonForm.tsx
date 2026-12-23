@@ -15,10 +15,13 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { apiClient, errorMessage } from "@/lib/apiClient";
 import { imageUrl } from "@/lib/images";
+import { PERSON_TYPES } from "@/lib/people";
 import { getSocialMediaIcon } from "@/lib/socialMediaIcons";
+import type { PersonType } from "@/types/api";
 import { AdminPage, FormSection, IconAction } from "../AdminUI";
 
-interface Artist {
+/** An artist or board member as edited in the admin */
+export interface PersonData {
   id: string;
   name: string;
   slug: string;
@@ -30,9 +33,10 @@ interface Artist {
   isVisible: boolean;
 }
 
-interface ArtistFormProps {
-  artist?: Artist;
-  onSave: (artist: Artist) => void;
+interface PersonFormProps {
+  type: PersonType;
+  person?: PersonData;
+  onSave: () => void;
   onCancel: () => void;
   isEditing: boolean;
 }
@@ -47,7 +51,7 @@ const PLATFORMS = [
 ];
 
 const PLACEHOLDERS: Record<string, string> = {
-  email: "artist@example.com",
+  email: "name@example.com",
   website: "https://www.example.com",
   instagram: "@username or https://instagram.com/username",
   twitter: "@username or https://x.com/username",
@@ -56,16 +60,28 @@ const PLACEHOLDERS: Record<string, string> = {
   youtube: "https://youtube.com/@username",
 };
 
-const ArtistForm = ({
-  artist,
+/** Create or edit an artist or board member. */
+const PersonForm = ({
+  type,
+  person,
   onSave,
   onCancel,
   isEditing,
-}: ArtistFormProps) => {
+}: PersonFormProps) => {
   const { toast } = useToast();
+  const {
+    a,
+    one,
+    many,
+    label,
+    title,
+    detailPath,
+    specialtyLabel,
+    specialtyExample,
+  } = PERSON_TYPES[type];
   const fileInput = useRef<HTMLInputElement>(null);
-  const [formData, setFormData] = useState<Partial<Artist>>(
-    artist || {
+  const [formData, setFormData] = useState<Partial<PersonData>>(
+    person || {
       name: "",
       slug: "",
       specialty: "",
@@ -80,13 +96,13 @@ const ArtistForm = ({
   const [uploading, setUploading] = useState(false);
   const [selectedPlatform, setSelectedPlatform] = useState<string>("");
 
-  const update = (change: Partial<Artist>) =>
+  const update = (change: Partial<PersonData>) =>
     setFormData((data) => ({ ...data, ...change }));
 
   const handleSave = async () => {
     if (!formData.name?.trim()) {
       toast({
-        title: "The artist needs a name",
+        title: `The ${one} needs a name`,
         variant: "destructive",
       });
       return;
@@ -95,7 +111,7 @@ const ArtistForm = ({
     try {
       setSaving(true);
 
-      const artistData = {
+      const personData = {
         name: formData.name,
         // Empty: the server builds a unique slug from the title/name
         slug: formData.slug || "",
@@ -107,18 +123,18 @@ const ArtistForm = ({
         is_visible: formData.isVisible !== false,
       };
 
-      if (isEditing && artist?.id) {
-        await apiClient.updateArtist(parseInt(artist.id), artistData);
+      if (isEditing && person?.id) {
+        await apiClient.updatePerson(type, parseInt(person.id), personData);
       } else {
-        await apiClient.createArtist(artistData);
+        await apiClient.createPerson(type, personData);
       }
 
-      onSave(formData as Artist);
-      toast({ title: isEditing ? "Artist saved" : "Artist created" });
+      onSave();
+      toast({ title: `${label} ${isEditing ? "saved" : "created"}` });
     } catch (error) {
-      console.error("Error saving artist:", error);
+      console.error(`Error saving ${one}:`, error);
       toast({
-        title: "Couldn't save the artist",
+        title: `Couldn't save the ${one}`,
         description: errorMessage(error, "Please try again."),
         variant: "destructive",
       });
@@ -174,27 +190,27 @@ const ArtistForm = ({
       </Button>
       <Button onClick={handleSave} disabled={saving || uploading}>
         {saving && <Loader2 className="animate-spin" aria-hidden="true" />}
-        {saving ? "Saving…" : isEditing ? "Save changes" : "Create artist"}
+        {saving ? "Saving…" : isEditing ? "Save changes" : `Create ${one}`}
       </Button>
     </>
   );
 
   return (
     <AdminPage
-      title={isEditing ? artist?.name || "Edit artist" : "New artist"}
+      title={isEditing ? person?.name || `Edit ${one}` : `New ${one}`}
       description={
         isEditing
           ? "Changes show on the website as soon as you save."
-          : "Add an artist to show them on the Artists page."
+          : `Add ${a} to show them on the ${title} page.`
       }
       onBack={onCancel}
-      backLabel="Back to artists"
+      backLabel={`Back to ${many}`}
       actions={actions}
     >
       <div className="space-y-10 pt-2">
         <FormSection
           title="Profile"
-          description="The name, specialty and biography shown on the artist's page."
+          description={`The name, ${specialtyLabel.toLowerCase()} and biography shown on the ${one}'s page.`}
         >
           <div className="space-y-5">
             <div className="space-y-2">
@@ -210,12 +226,12 @@ const ArtistForm = ({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="specialty">Specialty</Label>
+              <Label htmlFor="specialty">{specialtyLabel}</Label>
               <Input
                 id="specialty"
                 value={formData.specialty || ""}
                 onChange={(e) => update({ specialty: e.target.value })}
-                placeholder="e.g. Painter, Sculptor"
+                placeholder={specialtyExample}
               />
             </div>
             <div className="space-y-2">
@@ -224,7 +240,7 @@ const ArtistForm = ({
                 id="bio"
                 value={formData.bio || ""}
                 onChange={(e) => update({ bio: e.target.value })}
-                placeholder="A few paragraphs about the artist and their work"
+                placeholder={`A few paragraphs about the ${one} and their work`}
                 rows={6}
               />
             </div>
@@ -232,7 +248,7 @@ const ArtistForm = ({
               <Label htmlFor="slug">Web address</Label>
               <div className="flex items-center rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
                 <span className="shrink-0 pl-3 text-sm text-mist">
-                  /artist/
+                  {detailPath}/
                 </span>
                 <Input
                   id="slug"
@@ -252,7 +268,7 @@ const ArtistForm = ({
 
         <FormSection
           title="Photo"
-          description="A portrait or studio photo, shown on the Artists page and the artist's page."
+          description={`A portrait, shown on the ${one}'s page.`}
         >
           <div className="flex flex-wrap items-center gap-5">
             {formData.profileImage ? (
@@ -315,7 +331,7 @@ const ArtistForm = ({
 
         <FormSection
           title="Links"
-          description="Website, email and social profiles, shown on the artist's page."
+          description={`Website, email and social profiles, shown on the ${title} page and the ${one}'s page.`}
         >
           <div className="space-y-4">
             {links.length === 0 ? (
@@ -405,7 +421,7 @@ const ArtistForm = ({
 
         <FormSection
           title="Visibility"
-          description="Hidden artists stay in the admin but don't appear on the website."
+          description={`Hidden ${many} stay in the admin but don't appear on the website.`}
         >
           <div className="flex items-center justify-between gap-4">
             <Label htmlFor="isVisible" className="leading-snug">
@@ -425,4 +441,4 @@ const ArtistForm = ({
   );
 };
 
-export default ArtistForm;
+export default PersonForm;

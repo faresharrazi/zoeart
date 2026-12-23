@@ -2,7 +2,7 @@ import { getSocialMediaUrl } from "@/lib/socialMediaIcons";
 import { cn } from "@/lib/utils";
 
 interface SocialLinksProps {
-  /** Platform name to handle or URL, as stored on the artist */
+  /** Platform name to handle or URL, as stored on the person */
   links: Record<string, unknown> | null | undefined;
   /** Used in link labels, e.g. "Eleni Markou on Instagram" */
   ownerName: string;
@@ -14,7 +14,7 @@ const platformName = (platform: string) =>
     platform.toLowerCase()
   ] ?? platform.charAt(0).toUpperCase() + platform.slice(1);
 
-/** An artist's web and social links, as plain text links. */
+/** A person's web and social links, as plain text links. */
 const SocialLinks = ({ links, ownerName, className }: SocialLinksProps) => {
   const entries = Object.entries(links || {}).filter(
     (entry): entry is [string, string] =>

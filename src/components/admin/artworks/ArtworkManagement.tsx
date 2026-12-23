@@ -4,7 +4,7 @@ import { apiClient } from "@/lib/apiClient";
 import ArtworkList from "./ArtworkList";
 import ArtworkForm from "./ArtworkForm";
 import { AdminPage, LoadingPanel } from "../AdminUI";
-import type { Artist } from "@/types/api";
+import type { Person } from "@/types/api";
 
 interface Artwork {
   id: string;
@@ -23,7 +23,7 @@ interface Artwork {
 
 const ArtworkManagement = () => {
   const [artworks, setArtworks] = useState<Artwork[]>([]);
-  const [artists, setArtists] = useState<Artist[]>([]);
+  const [artists, setArtists] = useState<Person[]>([]);
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [editingArtwork, setEditingArtwork] = useState<Artwork | null>(null);
@@ -34,7 +34,7 @@ const ArtworkManagement = () => {
       setLoading(true);
       const [artworksData, artistsData] = await Promise.all([
         apiClient.getAdminArtworks(),
-        apiClient.getAdminArtists(),
+        apiClient.getAdminPeople("artist"),
       ]);
 
       // Transform artworks data to match our interface

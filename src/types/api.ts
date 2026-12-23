@@ -1,8 +1,13 @@
 // Shapes of the data returned by the API (see server/routes).
 
-export type ExhibitionStatus = "upcoming" | "current" | "past";
+/** Kinds of events; they share one table, layout and form */
+export type EventType = "exhibition" | "conference" | "workshop";
+export type EventStatus = "upcoming" | "current" | "past";
 
-export interface ArtistSummary {
+/** Kinds of people; they share one table, layout and form */
+export type PersonType = "artist" | "board_member";
+
+export interface PersonSummary {
   id: number;
   name: string;
   slug: string;
@@ -10,8 +15,10 @@ export interface ArtistSummary {
   profile_image: string | null;
 }
 
-export interface Exhibition {
+/** An exhibition, conference or workshop */
+export interface GalleryEvent {
   id: number;
+  type: EventType;
   title: string;
   slug: string;
   description: string;
@@ -20,7 +27,7 @@ export interface Exhibition {
   end_date: string | null;
   location: string;
   curator: string;
-  status: ExhibitionStatus;
+  status: EventStatus;
   featured_image: string | null;
   gallery_images: string[];
   /** Artist / artwork ids (as strings) */
@@ -33,12 +40,14 @@ export interface Exhibition {
   is_visible: boolean;
   created_at: string;
   updated_at: string;
-  /** Visible assigned artists; only on single-exhibition responses */
-  artists?: ArtistSummary[];
+  /** Visible assigned artists; only on single-event responses */
+  artists?: PersonSummary[];
 }
 
-export interface Artist {
+/** An artist or board member */
+export interface Person {
   id: number;
+  type: PersonType;
   name: string;
   slug: string;
   specialty: string;
@@ -70,12 +79,12 @@ export interface Artwork {
   created_at: string;
   updated_at: string;
   /** Only on single-artwork responses */
-  artist?: ArtistSummary | null;
+  artist?: PersonSummary | null;
 }
 
 export interface Article {
   id: number;
-  exhibition_id: number;
+  event_id: number;
   title: string;
   content: string;
   featured_image?: string | null;
@@ -85,8 +94,11 @@ export interface Article {
   is_published: boolean;
   created_at: string;
   updated_at: string;
-  exhibition_title?: string | null;
-  exhibition_slug?: string | null;
+  event_type?: EventType | null;
+  event_title?: string | null;
+  event_slug?: string | null;
+  /** The event's main image; only in lists */
+  event_image?: string | null;
   start_date?: string | null;
   end_date?: string | null;
   location?: string | null;
@@ -207,11 +219,11 @@ export interface UploadedImage {
 }
 
 /** Fields accepted when creating or updating a record */
-export type ExhibitionInput = Partial<
-  Omit<Exhibition, "id" | "created_at" | "updated_at" | "artists">
+export type EventInput = Partial<
+  Omit<GalleryEvent, "id" | "type" | "created_at" | "updated_at" | "artists">
 >;
-export type ArtistInput = Partial<
-  Omit<Artist, "id" | "created_at" | "updated_at">
+export type PersonInput = Partial<
+  Omit<Person, "id" | "type" | "created_at" | "updated_at">
 >;
 export type ArtworkInput = Partial<
   Omit<

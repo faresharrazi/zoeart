@@ -1,28 +1,31 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import ExhibitionCard, {
-  type ExhibitionSummary,
-} from "@/components/ExhibitionCard";
+import EventCard, { type EventSummary } from "@/components/EventCard";
 import { Container } from "@/components/PageLayout";
+import { EVENT_TYPES } from "@/lib/events";
 import { cn } from "@/lib/utils";
+import type { EventType } from "@/types/api";
 
 const arrowClass =
   "inline-flex h-11 w-11 items-center justify-center rounded-full border border-ink/25 transition hover:border-ink disabled:opacity-30 disabled:hover:border-ink/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink";
 
-/** A titled row of exhibitions that scrolls sideways. */
-const ExhibitionStrip = ({
+/** A titled row of events of one type that scrolls sideways. */
+const EventStrip = ({
+  type,
   title,
-  exhibitions,
+  events,
   showStatus = true,
   className,
 }: {
+  type: EventType;
   title: string;
-  exhibitions: ExhibitionSummary[];
+  events: EventSummary[];
   /** Status label on each card, off when the title already says it */
   showStatus?: boolean;
   className?: string;
 }) => {
+  const { section, many } = EVENT_TYPES[type];
   const titleId = useId();
   const listRef = useRef<HTMLUListElement>(null);
   const [canScroll, setCanScroll] = useState({ back: false, forward: false });
@@ -46,7 +49,7 @@ const ExhibitionStrip = ({
       list.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
     };
-  }, [update, exhibitions.length]);
+  }, [update, events.length]);
 
   const scroll = (direction: 1 | -1) =>
     listRef.current?.scrollBy({
@@ -65,10 +68,10 @@ const ExhibitionStrip = ({
         </h2>
         <div className="flex items-center gap-6">
           <Link
-            to="/exhibitions"
+            to={`/${section}`}
             className="text-sm font-medium border-b border-ink pb-1 hover:text-stone hover:border-stone"
           >
-            All exhibitions
+            All {many}
           </Link>
           {(canScroll.back || canScroll.forward) && (
             <div className="hidden sm:flex gap-2">
@@ -100,16 +103,12 @@ const ExhibitionStrip = ({
           ref={listRef}
           className="flex gap-7 overflow-x-auto snap-x snap-mandatory scrollbar-none"
         >
-          {exhibitions.map((exhibition) => (
+          {events.map((event) => (
             <li
-              key={exhibition.id}
+              key={event.id}
               className="snap-start shrink-0 w-[78%] sm:w-[340px]"
             >
-              <ExhibitionCard
-                exhibition={exhibition}
-                sizes="340px"
-                showStatus={showStatus}
-              />
+              <EventCard event={event} sizes="340px" showStatus={showStatus} />
             </li>
           ))}
         </ul>
@@ -118,4 +117,4 @@ const ExhibitionStrip = ({
   );
 };
 
-export default ExhibitionStrip;
+export default EventStrip;

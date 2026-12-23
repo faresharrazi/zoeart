@@ -1,5 +1,5 @@
 import { Link, useParams } from "react-router-dom";
-import ExhibitionGallery from "@/components/ExhibitionGallery";
+import EventGallery from "@/components/EventGallery";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import {
   BackLink,
@@ -9,13 +9,14 @@ import {
   PageLayout,
 } from "@/components/PageLayout";
 import { useApi } from "@/hooks/useApi";
-import { useArticleByExhibition, type Article } from "@/hooks/useArticles";
+import { useArticleByEvent, type Article } from "@/hooks/useArticles";
 import { SITE_NAME, useSeo } from "@/hooks/useSeo";
 import { apiClient } from "@/lib/apiClient";
 import { formatDateRange } from "@/lib/dates";
-import { STATUS_LABELS } from "@/lib/exhibitions";
+import { EVENT_TYPES, statusLabel } from "@/lib/events";
 import { fetchPriority, imageSrcSet, imageUrl } from "@/lib/images";
 import { renderRichText } from "@/lib/richText";
+import type { EventType } from "@/types/api";
 
 // Social preview images: 1200x630, cropped to fill
 const shareImage = (url: string | null | undefined) =>
@@ -78,35 +79,37 @@ const ArticleSection = ({ article }: { article: Article }) => (
   </section>
 );
 
-const ExhibitionDetail = () => {
+/** The page of one exhibition, conference or workshop. */
+const EventDetail = ({ type }: { type: EventType }) => {
+  const info = EVENT_TYPES[type];
   const { slug = "" } = useParams<{ slug: string }>();
-  const { data: exhibition, loading } = useApi(
-    () => apiClient.getExhibition(slug),
-    [slug]
+  const { data: event, loading } = useApi(
+    () => apiClient.getEvent(type, slug),
+    [type, slug]
   );
-  const { article } = useArticleByExhibition(exhibition?.id);
+  const { article } = useArticleByEvent(event?.id);
   useSeo({
-    title: exhibition?.title || (loading ? undefined : "Exhibition Not Found"),
-    description: exhibition?.description,
-    image: shareImage(exhibition?.featured_image),
+    title: event?.title || (loading ? undefined : `${info.label} Not Found`),
+    description: event?.description,
+    image: shareImage(event?.featured_image),
     type: "article",
-    noIndex: !loading && !exhibition,
-    jsonLd: exhibition && {
+    noIndex: !loading && !event,
+    jsonLd: event && {
       "@context": "https://schema.org",
-      "@type": "ExhibitionEvent",
-      name: exhibition.title,
-      description: exhibition.description || undefined,
-      startDate: exhibition.start_date || undefined,
-      endDate: exhibition.end_date || undefined,
-      image: exhibition.featured_image || undefined,
+      "@type": info.schemaType,
+      name: event.title,
+      description: event.description || undefined,
+      startDate: event.start_date || undefined,
+      endDate: event.end_date || undefined,
+      image: event.featured_image || undefined,
       eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-      location: { "@type": "Place", name: exhibition.location || SITE_NAME },
+      location: { "@type": "Place", name: event.location || SITE_NAME },
       organizer: {
         "@type": "Organization",
         name: SITE_NAME,
         url: window.location.origin,
       },
-      performer: exhibition.artists?.map((artist) => ({
+      performer: event.artists?.map((artist) => ({
         "@type": "Person",
         name: artist.name,
       })),
@@ -116,45 +119,42 @@ const ExhibitionDetail = () => {
   if (loading) {
     return (
       <PageLayout>
-        <LoadingState label="Loading exhibition…" />
+        <LoadingState label={`Loading ${info.one}…`} />
       </PageLayout>
     );
   }
 
-  if (!exhibition) {
+  if (!event) {
     return (
       <PageLayout>
         <NotFoundState
-          title="Exhibition not found"
-          message="The exhibition you're looking for doesn't exist or has been removed."
-          backTo="/exhibitions"
-          backLabel="All exhibitions"
+          title={`${info.label} not found`}
+          message={`The ${info.one} you're looking for doesn't exist or has been removed.`}
+          backTo={`/${info.section}`}
+          backLabel={`All ${info.many}`}
         />
       </PageLayout>
     );
   }
 
-  const title = exhibition.title.trim();
-  const dates = formatDateRange(exhibition.start_date, exhibition.end_date);
+  const title = event.title.trim();
+  const dates = formatDateRange(event.start_date, event.end_date);
   const facts = [
     { label: "Dates", value: dates },
-    { label: "Location", value: exhibition.location?.trim() },
-    { label: "Curated by", value: exhibition.curator?.trim() },
+    { label: "Location", value: event.location?.trim() },
+    { label: "Curated by", value: event.curator?.trim() },
   ].filter((fact) => fact.value);
-  const artists = exhibition.artists ?? [];
+  const artists = event.artists ?? [];
 
   return (
     <PageLayout>
       <Container className="grid gap-12 py-12 md:py-20 lg:grid-cols-12 lg:gap-16">
         <div className="lg:col-span-7">
           <ImageWithFallback
-            src={imageUrl(exhibition.featured_image, { width: 1400 })}
-            srcSet={imageSrcSet(
-              exhibition.featured_image,
-              [700, 1000, 1400, 1800]
-            )}
+            src={imageUrl(event.featured_image, { width: 1400 })}
+            srcSet={imageSrcSet(event.featured_image, [700, 1000, 1400, 1800])}
             sizes="(min-width: 1024px) 55vw, 100vw"
-            alt={`${title}, exhibition poster`}
+            alt={`${title}, ${info.one} poster`}
             {...fetchPriority("high")}
             className="w-full max-h-[88vh] object-contain object-left-top"
             fallback={<div className="aspect-[3/4] w-full bg-sand" />}
@@ -162,18 +162,16 @@ const ExhibitionDetail = () => {
         </div>
 
         <div className="lg:col-span-5 lg:sticky lg:top-28 lg:self-start space-y-8">
-          <BackLink to="/exhibitions">All exhibitions</BackLink>
+          <BackLink to={`/${info.section}`}>All {info.many}</BackLink>
           <div className="space-y-5">
-            <p className="eyebrow text-mist">
-              {STATUS_LABELS[exhibition.status]}
-            </p>
+            <p className="eyebrow text-mist">{statusLabel(event)}</p>
             <h1 className="font-medium text-5xl md:text-6xl leading-[1.02]">
               {title}
             </h1>
           </div>
-          {exhibition.description && (
+          {event.description && (
             <p className="text-lg leading-relaxed text-stone whitespace-pre-line">
-              {exhibition.description.trim()}
+              {event.description.trim()}
             </p>
           )}
           {facts.length > 0 && (
@@ -189,12 +187,12 @@ const ExhibitionDetail = () => {
               ))}
             </dl>
           )}
-          {((exhibition.call_for_artists && exhibition.cta_link) ||
-            exhibition.press_media_link) && (
+          {((event.call_for_artists && event.cta_link) ||
+            event.press_media_link) && (
             <div className="flex flex-wrap gap-3">
-              {exhibition.call_for_artists && exhibition.cta_link && (
+              {event.call_for_artists && event.cta_link && (
                 <a
-                  href={exhibition.cta_link}
+                  href={event.cta_link}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={`${buttonClass} bg-ink text-paper hover:bg-ink/85`}
@@ -202,14 +200,14 @@ const ExhibitionDetail = () => {
                   Apply as an artist
                 </a>
               )}
-              {exhibition.press_media_link && (
+              {event.press_media_link && (
                 <a
-                  href={exhibition.press_media_link}
+                  href={event.press_media_link}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={`${buttonClass} border border-ink hover:bg-ink hover:text-paper`}
                 >
-                  {exhibition.press_media_name?.trim() || "Press release"} (PDF)
+                  {event.press_media_name?.trim() || "Press release"} (PDF)
                 </a>
               )}
             </div>
@@ -253,13 +251,10 @@ const ExhibitionDetail = () => {
           </section>
         )}
 
-        {exhibition.gallery_images.length > 0 && (
+        {event.gallery_images.length > 0 && (
           <section className="border-t border-line py-16 md:py-20">
             <SectionTitle>Gallery</SectionTitle>
-            <ExhibitionGallery
-              images={exhibition.gallery_images}
-              title={title}
-            />
+            <EventGallery images={event.gallery_images} title={title} />
           </section>
         )}
 
@@ -269,4 +264,4 @@ const ExhibitionDetail = () => {
   );
 };
 
-export default ExhibitionDetail;
+export default EventDetail;

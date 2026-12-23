@@ -18,6 +18,8 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { apiClient } from "@/lib/apiClient";
 import { formatDateRange } from "@/lib/dates";
+import { EVENT_TYPES, eventPath } from "@/lib/events";
+import type { EventStatus, EventType } from "@/types/api";
 import {
   AdminPage,
   ConfirmDelete,
@@ -28,86 +30,79 @@ import {
   ListRow,
   ResultCount,
   SearchField,
+  SectionDescription,
   StatStrip,
   StatusBadge,
   Thumb,
   type Tone,
 } from "../AdminUI";
+import type { EventData } from "./EventForm";
 
-interface Exhibition {
-  id: string;
-  title: string;
-  slug: string;
-  description: string;
-  startDate: string;
-  endDate: string;
-  location: string;
-  curator: string;
-  status: "upcoming" | "current" | "past";
-  featuredImage?: string;
-  galleryImages: string[];
-  assignedArtists: string[];
-  assignedArtworks: string[];
-  callForArtists?: boolean;
-  ctaLink?: string;
-  isVisible?: boolean;
-}
-
-interface ExhibitionListProps {
-  exhibitions: Exhibition[];
-  onEdit: (exhibition: Exhibition) => void;
+interface EventListProps {
+  type: EventType;
+  events: EventData[];
+  onEdit: (event: EventData) => void;
   onAdd: () => void;
   onRefresh: () => void;
   onToggleVisibility: (id: string, isVisible: boolean) => void;
 }
 
-const STATUS: Record<Exhibition["status"], { label: string; tone: Tone }> = {
-  current: { label: "On view", tone: "success" },
-  upcoming: { label: "Upcoming", tone: "info" },
-  past: { label: "Past", tone: "neutral" },
+const TONES: Record<EventStatus, Tone> = {
+  current: "success",
+  upcoming: "info",
+  past: "neutral",
 };
 
-const ExhibitionList = ({
-  exhibitions,
+/** All exhibitions, conferences or workshops, with search and filters. */
+const EventList = ({
+  type,
+  events,
   onEdit,
   onAdd,
   onRefresh,
   onToggleVisibility,
-}: ExhibitionListProps) => {
+}: EventListProps) => {
   const { toast } = useToast();
+  const { one, many, title, section, current } = EVENT_TYPES[type];
+  const statusLabels: Record<EventStatus, string> = {
+    current,
+    upcoming: "Upcoming",
+    past: "Past",
+  };
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [visibilityFilter, setVisibilityFilter] = useState<string>("all");
 
-  const handleDelete = async (exhibition: Exhibition) => {
+  const handleDelete = async (event: EventData) => {
     try {
-      await apiClient.deleteExhibition(parseInt(exhibition.id));
+      await apiClient.deleteEvent(type, parseInt(event.id));
       onRefresh();
-      toast({ title: `“${exhibition.title}” deleted` });
+      toast({ title: `“${event.title}” deleted` });
     } catch (error) {
-      console.error("Error deleting exhibition:", error);
+      console.error(`Error deleting ${one}:`, error);
       toast({
-        title: "Couldn't delete the exhibition",
+        title: `Couldn't delete the ${one}`,
         variant: "destructive",
       });
     }
   };
 
-  const handleToggleVisibility = async (exhibition: Exhibition) => {
-    const isVisible = !exhibition.isVisible;
+  const handleToggleVisibility = async (event: EventData) => {
+    const isVisible = !event.isVisible;
     try {
-      await apiClient.toggleExhibitionVisibility(
-        parseInt(exhibition.id),
+      await apiClient.toggleEventVisibility(
+        type,
+        parseInt(event.id),
         isVisible
       );
-      onToggleVisibility(exhibition.id, isVisible);
+      onToggleVisibility(event.id, isVisible);
       toast({
         title: isVisible
-          ? `“${exhibition.title}” is now on the website`
-          : `“${exhibition.title}” is now hidden`,
+          ? `“${event.title}” is now on the website`
+          : `“${event.title}” is now hidden`,
       });
     } catch (error) {
-      console.error("Error toggling exhibition visibility:", error);
+      console.error(`Error toggling ${one} visibility:`, error);
       toast({
         title: "Couldn't change the visibility",
         variant: "destructive",
@@ -116,49 +111,53 @@ const ExhibitionList = ({
   };
 
   const search = searchTerm.toLowerCase();
-  const filteredExhibitions = exhibitions.filter((exhibition) => {
+  const filteredEvents = events.filter((event) => {
     const matchesSearch = [
-      exhibition.title,
-      exhibition.description,
-      exhibition.location,
-      exhibition.curator,
+      event.title,
+      event.description,
+      event.location,
+      event.curator,
     ].some((text) => text.toLowerCase().includes(search));
 
     const matchesStatus =
-      statusFilter === "all" || exhibition.status === statusFilter;
+      statusFilter === "all" || event.status === statusFilter;
 
     const matchesVisibility =
       visibilityFilter === "all" ||
-      (visibilityFilter === "visible" && exhibition.isVisible) ||
-      (visibilityFilter === "hidden" && !exhibition.isVisible);
+      (visibilityFilter === "visible" && event.isVisible) ||
+      (visibilityFilter === "hidden" && !event.isVisible);
 
     return matchesSearch && matchesStatus && matchesVisibility;
   });
 
-  const count = (status: Exhibition["status"]) =>
-    exhibitions.filter((e) => e.status === status).length;
+  const count = (status: EventStatus) =>
+    events.filter((e) => e.status === status).length;
   const filtered =
     searchTerm !== "" || statusFilter !== "all" || visibilityFilter !== "all";
 
   return (
     <AdminPage
-      title="Exhibitions"
-      description="Shown on the Exhibitions page, and on the home page while upcoming or on view."
+      title={title}
+      description={
+        <SectionDescription page={section} title={title}>
+          Shown on the {title} page, and on the home page until they are past.
+        </SectionDescription>
+      }
       actions={
         <Button onClick={onAdd}>
           <Plus aria-hidden="true" />
-          New exhibition
+          New {one}
         </Button>
       }
     >
       <StatStrip
         items={[
-          { label: "On view now", value: count("current") },
+          { label: current, value: count("current") },
           { label: "Upcoming", value: count("upcoming") },
           { label: "Past", value: count("past") },
           {
             label: "Hidden",
-            value: exhibitions.filter((e) => !e.isVisible).length,
+            value: events.filter((e) => !e.isVisible).length,
           },
         ]}
       />
@@ -167,7 +166,7 @@ const ExhibitionList = ({
         <SearchField
           value={searchTerm}
           onChange={setSearchTerm}
-          placeholder="Search exhibitions"
+          placeholder={`Search ${many}`}
         />
         <div className="grid grid-cols-2 gap-3 sm:flex">
           <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -176,7 +175,7 @@ const ExhibitionList = ({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Any status</SelectItem>
-              <SelectItem value="current">On view</SelectItem>
+              <SelectItem value="current">{current}</SelectItem>
               <SelectItem value="upcoming">Upcoming</SelectItem>
               <SelectItem value="past">Past</SelectItem>
             </SelectContent>
@@ -196,9 +195,9 @@ const ExhibitionList = ({
 
       <div className="space-y-3">
         <ResultCount
-          shown={filteredExhibitions.length}
-          total={exhibitions.length}
-          noun="exhibitions"
+          shown={filteredEvents.length}
+          total={events.length}
+          noun={events.length === 1 ? one : many}
           onClear={
             filtered
               ? () => {
@@ -210,52 +209,47 @@ const ExhibitionList = ({
           }
         />
 
-        {filteredExhibitions.length === 0 ? (
+        {filteredEvents.length === 0 ? (
           <EmptyState
             icon={CalendarDays}
-            title={
-              exhibitions.length === 0
-                ? "No exhibitions yet"
-                : "No exhibitions match"
-            }
+            title={events.length === 0 ? `No ${many} yet` : `No ${many} match`}
             description={
-              exhibitions.length === 0
+              events.length === 0
                 ? "Create the first one to show it on the website."
                 : "Try another search or filter."
             }
             action={
-              exhibitions.length === 0 && (
+              events.length === 0 && (
                 <Button onClick={onAdd}>
                   <Plus aria-hidden="true" />
-                  New exhibition
+                  New {one}
                 </Button>
               )
             }
           />
         ) : (
           <ListPanel>
-            {filteredExhibitions.map((exhibition) => {
-              const status = STATUS[exhibition.status];
+            {filteredEvents.map((event) => {
               const details = [
-                formatDateRange(exhibition.startDate, exhibition.endDate),
-                exhibition.location,
+                formatDateRange(event.startDate, event.endDate),
+                event.location,
               ].filter(Boolean);
               return (
-                <ListRow key={exhibition.id}>
-                  <Thumb src={exhibition.featuredImage} shape="poster" />
+                <ListRow key={event.id}>
+                  <Thumb src={event.featuredImage} shape="poster" />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                       <button
                         type="button"
-                        onClick={() => onEdit(exhibition)}
+                        onClick={() => onEdit(event)}
                         className="min-w-0 truncate text-left text-sm font-medium text-ink hover:underline focus-visible:underline focus-visible:outline-none"
                       >
-                        {exhibition.title}
+                        {event.title}
                       </button>
-                      <StatusBadge tone={status.tone}>
-                        {status.label}
+                      <StatusBadge tone={TONES[event.status]}>
+                        {statusLabels[event.status]}
                       </StatusBadge>
-                      {!exhibition.isVisible && (
+                      {!event.isVisible && (
                         <StatusBadge tone="muted" icon={EyeOff}>
                           Hidden
                         </StatusBadge>
@@ -268,38 +262,38 @@ const ExhibitionList = ({
                     )}
                   </div>
                   <div className="flex shrink-0 items-center">
-                    {exhibition.isVisible && (
+                    {event.isVisible && (
                       <span className="hidden sm:inline-flex">
                         <IconLink
                           label="View on website"
                           icon={ExternalLink}
-                          href={`/exhibition/${exhibition.slug}`}
+                          href={eventPath({ type, slug: event.slug })}
                         />
                       </span>
                     )}
                     <IconAction
                       label={
-                        exhibition.isVisible
+                        event.isVisible
                           ? "Hide from website"
                           : "Show on website"
                       }
-                      icon={exhibition.isVisible ? EyeOff : Eye}
-                      onClick={() => handleToggleVisibility(exhibition)}
+                      icon={event.isVisible ? EyeOff : Eye}
+                      onClick={() => handleToggleVisibility(event)}
                     />
                     <IconAction
                       label="Edit"
                       icon={Pencil}
-                      onClick={() => onEdit(exhibition)}
+                      onClick={() => onEdit(event)}
                     />
                     <ConfirmDelete
-                      title="Delete this exhibition?"
+                      title={`Delete this ${one}?`}
                       description={
                         <>
-                          “{exhibition.title}” will be removed from the website
-                          and the admin. This can't be undone.
+                          “{event.title}” will be removed from the website and
+                          the admin. This can't be undone.
                         </>
                       }
-                      onConfirm={() => handleDelete(exhibition)}
+                      onConfirm={() => handleDelete(event)}
                     />
                   </div>
                 </ListRow>
@@ -312,4 +306,4 @@ const ExhibitionList = ({
   );
 };
 
-export default ExhibitionList;
+export default EventList;

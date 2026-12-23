@@ -1,7 +1,9 @@
 import {
   BarChart3,
+  Briefcase,
   CalendarDays,
   Clock,
+  Hammer,
   Handshake,
   Image,
   Link2,
@@ -9,6 +11,7 @@ import {
   Newspaper,
   Palette,
   PanelsTopLeft,
+  Presentation,
   UserCog,
   Users,
 } from "lucide-react";
@@ -23,8 +26,11 @@ export const SECTION_GROUPS = [
     label: "Programme",
     items: [
       { id: "exhibitions", label: "Exhibitions", icon: CalendarDays },
+      { id: "conferences", label: "Conferences", icon: Presentation },
+      { id: "workshops", label: "Workshops", icon: Hammer },
       { id: "articles", label: "Articles", icon: Newspaper },
       { id: "artists", label: "Artists", icon: Users },
+      { id: "board", label: "Board", icon: Briefcase },
       { id: "artworks", label: "Artworks", icon: Palette },
     ],
   },

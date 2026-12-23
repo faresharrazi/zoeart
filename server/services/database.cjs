@@ -3,7 +3,8 @@ const { query } = require("../config/database.cjs");
 // Columns that may be written through create/update. Column names are
 // interpolated into SQL, so anything not listed here is dropped.
 const WRITABLE_COLUMNS = {
-  exhibitions: [
+  events: [
+    "type",
     "title",
     "slug",
     "description",
@@ -22,7 +23,8 @@ const WRITABLE_COLUMNS = {
     "press_media_link",
     "is_visible",
   ],
-  artists: [
+  people: [
+    "type",
     "name",
     "slug",
     "bio",
@@ -45,7 +47,7 @@ const WRITABLE_COLUMNS = {
     "is_visible",
   ],
   articles: [
-    "exhibition_id",
+    "event_id",
     "title",
     "content",
     "featured_image",
