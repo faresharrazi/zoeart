@@ -170,6 +170,14 @@ export interface Partner {
   is_visible?: boolean;
 }
 
+/** A titled group of board members on the Board page */
+export interface BoardSection {
+  id: number;
+  title: string;
+  /** In alphabetical order; hidden members only in the admin */
+  member_ids: number[];
+}
+
 export interface PageContentResponse {
   /** Visible partners, in display order */
   partners: Partner[];
@@ -223,7 +231,10 @@ export type EventInput = Partial<
   Omit<GalleryEvent, "id" | "type" | "created_at" | "updated_at" | "artists">
 >;
 export type PersonInput = Partial<
-  Omit<Person, "id" | "type" | "created_at" | "updated_at">
+  Omit<Person, "id" | "type" | "created_at" | "updated_at"> & {
+    /** Board members only: the Board page sections they are in */
+    section_ids: number[];
+  }
 >;
 export type ArtworkInput = Partial<
   Omit<

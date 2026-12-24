@@ -71,6 +71,7 @@ async function importLiveContent() {
     people,
     artworks,
     articles,
+    boardSections,
     heroImages,
     aboutBlocks,
     hours,
@@ -80,6 +81,7 @@ async function importLiveContent() {
     getAllTypes(PERSON_TYPES),
     getJson("/artworks"),
     getJson("/articles").then(({ data }) => data),
+    getJson("/board-sections", { optional: true }),
     getJson("/hero-images"),
     getJson("/about-blocks"),
     getJson("/working-hours"),
@@ -90,7 +92,7 @@ async function importLiveContent() {
   try {
     await client.query("BEGIN");
     await client.query(
-      "TRUNCATE articles, events, artworks, people, hero_images, about_blocks RESTART IDENTITY CASCADE"
+      "TRUNCATE articles, events, artworks, people, board_sections, hero_images, about_blocks RESTART IDENTITY CASCADE"
     );
 
     for (const a of people) {
@@ -109,6 +111,16 @@ async function importLiveContent() {
           a.is_visible !== false,
           a.type,
         ]
+      );
+    }
+    for (const [index, section] of (boardSections || []).entries()) {
+      await client.query(
+        "INSERT INTO board_sections (id, title, sort_order) VALUES ($1, $2, $3)",
+        [section.id, section.title, index + 1]
+      );
+      await client.query(
+        "INSERT INTO board_section_members (section_id, person_id) SELECT $1, unnest($2::int[])",
+        [section.id, section.member_ids]
       );
     }
     for (const w of artworks) {
@@ -249,6 +261,7 @@ async function importLiveContent() {
     // Keep id sequences ahead of the imported ids
     for (const table of [
       "people",
+      "board_sections",
       "artworks",
       "events",
       "articles",

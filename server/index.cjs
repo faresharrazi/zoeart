@@ -35,6 +35,7 @@ const articlesRoutes = require("./routes/articles.cjs");
 const workingHoursRoutes = require("./routes/working-hours.cjs");
 const seoRoutes = require("./routes/seo.cjs");
 const partnerRoutes = require("./routes/partners.cjs");
+const boardSectionRoutes = require("./routes/boardSections.cjs");
 const analyticsRoutes = require("./routes/analytics.cjs");
 
 const app = express();
@@ -80,6 +81,7 @@ app.use("/api/hero-images", heroImageRoutes);
 app.use("/api/about-blocks", aboutBlocksRoutes);
 app.use("/api/articles", articlesRoutes);
 app.use("/api/partners", partnerRoutes);
+app.use("/api/board-sections", boardSectionRoutes);
 app.use("/api/working-hours", workingHoursRoutes);
 app.use("/api/analytics", analyticsRoutes);
 
@@ -102,6 +104,7 @@ app.use("/api/admin/hero-images", heroImageRoutes);
 app.use("/api/admin/about-blocks", aboutBlocksRoutes);
 app.use("/api/admin/articles", articlesRoutes);
 app.use("/api/admin/partners", partnerRoutes);
+app.use("/api/admin/board-sections", boardSectionRoutes);
 app.use("/api/admin/working-hours", workingHoursRoutes);
 app.use("/api/admin/analytics", analyticsRoutes);
 

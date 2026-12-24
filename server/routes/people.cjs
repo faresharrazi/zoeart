@@ -26,6 +26,20 @@ const toPerson = (person) => ({
   updated_at: person.updated_at,
 });
 
+// Puts a board member in exactly these sections of the Board page
+const setBoardSections = (personId, sectionIds) =>
+  transaction(async (client) => {
+    await client.query(
+      "DELETE FROM board_section_members WHERE person_id = $1",
+      [personId]
+    );
+    await client.query(
+      `INSERT INTO board_section_members (section_id, person_id)
+       SELECT id, $1 FROM board_sections WHERE id = ANY($2)`,
+      [personId, sectionIds]
+    );
+  });
+
 /**
  * Routes for one type of person, e.g. "board_member" at /api/board. They only
  * ever read or change people of that type.
@@ -33,6 +47,15 @@ const toPerson = (person) => ({
 const personRoutes = (type) => {
   const { label } = PERSON_TYPES[type];
   const router = express.Router();
+
+  // `section_ids` in a request, or undefined when it isn't sent
+  const sectionIdsOf = ({ section_ids: ids }) => {
+    if (type !== "board_member" || ids === undefined) return undefined;
+    if (!Array.isArray(ids) || !ids.every((id) => Number.isInteger(id))) {
+      throw new ValidationError("section_ids must be a list of ids");
+    }
+    return ids;
+  };
 
   // List people. Hidden ones are only included for admin requests.
   router.get(
@@ -76,6 +99,7 @@ const personRoutes = (type) => {
       if (!data.name) {
         throw new ValidationError("Name is required");
       }
+      const sectionIds = sectionIdsOf(data);
 
       const person = await DatabaseService.create("people", {
         ...data,
@@ -85,6 +109,7 @@ const personRoutes = (type) => {
         assigned_artworks: data.assigned_artworks || [],
         is_visible: data.is_visible !== false,
       });
+      if (sectionIds) await setBoardSections(person.id, sectionIds);
       res.status(201).json(toPerson(person));
     })
   );
@@ -103,6 +128,7 @@ const personRoutes = (type) => {
       }
 
       const data = { ...req.body, type };
+      const sectionIds = sectionIdsOf(data);
       if (data.slug !== undefined) {
         data.slug = await uniqueSlug(
           "people",
@@ -112,6 +138,7 @@ const personRoutes = (type) => {
       }
 
       const person = await DatabaseService.update("people", before.id, data);
+      if (sectionIds) await setBoardSections(person.id, sectionIds);
       await imageService.deleteUnusedImages(
         imageService.removedImageUrls(before, person)
       );
