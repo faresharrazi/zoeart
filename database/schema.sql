@@ -1,9 +1,9 @@
 -- Aether Art Space database schema (PostgreSQL)
 --
--- Current, consolidated schema. It is idempotent: safe to run on an empty
--- database or on one that already has these tables. The files in
--- migrations/ are the historical steps that led here; use them only to
--- bring an older database up to date.
+-- The baseline the dated files in migrations/ build on: `npm run db:setup`
+-- runs both. Later changes are only in those files; for instance `exhibitions`
+-- and `artists` below become `events` and `people`. Don't run this file by
+-- hand on a database that already has those two tables.
 --
 -- No user accounts are created here. Run `npm run db:setup` with
 -- ADMIN_USERNAME / ADMIN_PASSWORD set to create the first admin.

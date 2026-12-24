@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ExternalLink, Newspaper, Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,10 +9,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { apiClient } from "@/lib/apiClient";
+import { apiClient, normalizeImageUrl } from "@/lib/apiClient";
 import { formatDate } from "@/lib/dates";
+import { EVENT_TYPE_LIST, EVENT_TYPES, eventPath } from "@/lib/events";
 import { useAdminArticles, type Article } from "@/hooks/useArticles";
-import type { Exhibition } from "@/types/api";
 import {
   AdminPage,
   ConfirmDelete,
@@ -32,18 +32,11 @@ import ArticleForm from "./ArticleForm";
 const ArticlesManagement = () => {
   const { toast } = useToast();
   const { articles, loading, error, refetch } = useAdminArticles();
-  const [exhibitions, setExhibitions] = useState<Exhibition[]>([]);
   // null: the list; "new": a new article; otherwise the article being edited
   const [editing, setEditing] = useState<Article | "new" | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
-
-  useEffect(() => {
-    apiClient
-      .getAdminExhibitions()
-      .then(setExhibitions)
-      .catch((error) => console.error("Error fetching exhibitions:", error));
-  }, []);
 
   const handleDelete = async (article: Article) => {
     try {
@@ -68,7 +61,6 @@ const ArticlesManagement = () => {
     return (
       <ArticleForm
         article={editing === "new" ? null : editing}
-        exhibitions={exhibitions}
         onCancel={() => setEditing(null)}
         onSaved={() => {
           setEditing(null);
@@ -85,26 +77,25 @@ const ArticlesManagement = () => {
     </Button>
   );
 
-  const exhibitionOf = (article: Article) =>
-    exhibitions.find((e) => e.id === article.exhibition_id);
-
   const search = searchTerm.toLowerCase();
   const filteredArticles = articles.filter((article) => {
-    const matchesSearch = [
-      article.title,
-      article.exhibition_title ?? exhibitionOf(article)?.title ?? "",
-    ].some((text) => text.toLowerCase().includes(search));
+    const matchesSearch = [article.title, article.event_title ?? ""].some(
+      (text) => text.toLowerCase().includes(search)
+    );
+    const matchesType =
+      typeFilter === "all" || article.event_type === typeFilter;
     const matchesStatus =
       statusFilter === "all" ||
       (statusFilter === "published") === article.is_published;
-    return matchesSearch && matchesStatus;
+    return matchesSearch && matchesType && matchesStatus;
   });
-  const filtered = searchTerm !== "" || statusFilter !== "all";
+  const filtered =
+    searchTerm !== "" || typeFilter !== "all" || statusFilter !== "all";
 
   return (
     <AdminPage
       title="Articles"
-      description="Longer texts about an exhibition, shown on its page once published."
+      description="Longer texts about an exhibition, conference or workshop, shown on its page once published."
       actions={newButton}
     >
       {loading && articles.length === 0 ? (
@@ -128,16 +119,34 @@ const ArticlesManagement = () => {
               onChange={setSearchTerm}
               placeholder="Search articles"
             />
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="bg-white sm:w-40" aria-label="Status">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Any status</SelectItem>
-                <SelectItem value="published">Published</SelectItem>
-                <SelectItem value="draft">Draft</SelectItem>
-              </SelectContent>
-            </Select>
+            <div className="grid grid-cols-2 gap-3 sm:flex">
+              <Select value={typeFilter} onValueChange={setTypeFilter}>
+                <SelectTrigger
+                  className="bg-white sm:w-40"
+                  aria-label="Type of event"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Any type</SelectItem>
+                  {EVENT_TYPE_LIST.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {EVENT_TYPES[type].title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="bg-white sm:w-40" aria-label="Status">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Any status</SelectItem>
+                  <SelectItem value="published">Published</SelectItem>
+                  <SelectItem value="draft">Draft</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           <div className="space-y-3">
@@ -149,6 +158,7 @@ const ArticlesManagement = () => {
                 filtered
                   ? () => {
                       setSearchTerm("");
+                      setTypeFilter("all");
                       setStatusFilter("all");
                     }
                   : undefined
@@ -165,7 +175,7 @@ const ArticlesManagement = () => {
                 }
                 description={
                   articles.length === 0
-                    ? "Write one to tell the story behind an exhibition."
+                    ? "Write one to tell the story behind an exhibition, conference or workshop."
                     : "Try another search or filter."
                 }
                 action={articles.length === 0 && newButton}
@@ -173,19 +183,18 @@ const ArticlesManagement = () => {
             ) : (
               <ListPanel>
                 {filteredArticles.map((article) => {
-                  const exhibition = exhibitionOf(article);
-                  const exhibitionTitle =
-                    article.exhibition_title ?? exhibition?.title;
-                  const slug = article.exhibition_slug ?? exhibition?.slug;
+                  const { event_type: type, event_slug: slug } = article;
                   const details = [
-                    exhibitionTitle,
+                    type && EVENT_TYPES[type].label,
+                    article.event_title,
                     formatDate(article.published_at ?? article.created_at),
                   ].filter(Boolean);
                   return (
                     <ListRow key={article.id}>
                       <Thumb
                         src={
-                          article.featured_image || exhibition?.featured_image
+                          article.featured_image ||
+                          normalizeImageUrl(article.event_image)
                         }
                         shape="poster"
                       />
@@ -211,12 +220,12 @@ const ArticlesManagement = () => {
                         )}
                       </div>
                       <div className="flex shrink-0 items-center">
-                        {article.is_published && slug && (
+                        {article.is_published && type && slug && (
                           <span className="hidden sm:inline-flex">
                             <IconLink
                               label="View on website"
                               icon={ExternalLink}
-                              href={`/exhibition/${slug}`}
+                              href={eventPath({ type, slug })}
                             />
                           </span>
                         )}

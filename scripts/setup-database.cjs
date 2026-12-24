@@ -30,8 +30,16 @@ async function setupDatabase({ seed = false } = {}) {
     fs.readFileSync(path.join(__dirname, "../database", file), "utf8");
 
   try {
-    console.log("Applying schema...");
-    await pool.query(readSql("schema.sql"));
+    // schema.sql is where the migrations start from. Once they have turned
+    // its exhibitions and artists tables into events and people, running it
+    // again would fail on the old names.
+    const { rows: tables } = await pool.query(
+      "SELECT to_regclass('public.events') IS NOT NULL AS migrated"
+    );
+    if (!tables[0].migrated) {
+      console.log("Applying schema...");
+      await pool.query(readSql("schema.sql"));
+    }
     await migrate(pool);
 
     if (seed) {
@@ -42,7 +50,9 @@ async function setupDatabase({ seed = false } = {}) {
       await pool.query(readSql("seed-dev.sql"));
     }
 
-    const { rows } = await pool.query("SELECT COUNT(*)::int AS count FROM users");
+    const { rows } = await pool.query(
+      "SELECT COUNT(*)::int AS count FROM users"
+    );
     if (rows[0].count === 0) {
       const { ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_EMAIL } = process.env;
       if (!ADMIN_USERNAME || !ADMIN_PASSWORD) {
@@ -55,7 +65,11 @@ async function setupDatabase({ seed = false } = {}) {
         const passwordHash = await bcrypt.hash(ADMIN_PASSWORD, 12);
         await pool.query(
           "INSERT INTO users (username, email, password_hash, role) VALUES ($1, $2, $3, 'admin')",
-          [ADMIN_USERNAME, ADMIN_EMAIL || `${ADMIN_USERNAME}@localhost`, passwordHash]
+          [
+            ADMIN_USERNAME,
+            ADMIN_EMAIL || `${ADMIN_USERNAME}@localhost`,
+            passwordHash,
+          ]
         );
         console.log(`Created admin user "${ADMIN_USERNAME}"`);
       }

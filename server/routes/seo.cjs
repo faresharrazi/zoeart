@@ -1,5 +1,6 @@
 const express = require("express");
 const { query } = require("../config/database.cjs");
+const { EVENT_TYPES, PERSON_TYPES } = require("../config/contentTypes.cjs");
 const { asyncHandler } = require("../middleware/errorHandler.cjs");
 
 // Search engines run the site's JavaScript, but social networks building
@@ -86,10 +87,18 @@ const sendSharePage = (res, page) => {
   res.send(sharePage(page));
 };
 
+const eventTypes = Object.entries(EVENT_TYPES);
+const personTypes = Object.entries(PERSON_TYPES);
+
 const PAGES = {
   "/": { name: "home" },
-  "/exhibitions": { name: "exhibitions", fallback: "Exhibitions" },
-  "/artists": { name: "artists", fallback: "Artists" },
+  // "/exhibitions", "/workshops", "/board"...
+  ...Object.fromEntries(
+    [...eventTypes, ...personTypes].map(([, { section, title }]) => [
+      `/${section}`,
+      { name: section, fallback: title },
+    ])
+  ),
   "/collection": { name: "gallery", fallback: "Collection" },
   "/about": { name: "about", fallback: "About" },
   "/contact": { name: "contact", fallback: "Contact" },
@@ -116,36 +125,51 @@ for (const [path, { name, fallback }] of Object.entries(PAGES)) {
   );
 }
 
-// Detail pages: [path prefix, table, title column, description, image]
+// Pages of a single event, person or artwork: the path prefix, where its data
+// is (`type` for tables that hold several kinds) and its Open Graph type.
+// While the page named in `hiddenWith` is hidden, the sitemap leaves them out.
+// Artists always stay in it, as exhibitions link to them.
 const DETAIL_PAGES = [
-  [
-    "exhibition",
-    "exhibitions",
-    "title",
-    "description",
-    "featured_image",
-    "article",
-  ],
-  ["artist", "artists", "name", "bio", "profile_image", "profile"],
-  ["artwork", "artworks", "title", "description", "featured_image", "website"],
+  ...eventTypes.map(([type, { section, detail }]) => ({
+    prefix: detail,
+    hiddenWith: section,
+    table: "events",
+    type,
+    title: "title",
+    text: "description",
+    image: "featured_image",
+    ogType: "article",
+  })),
+  ...personTypes.map(([type, { section, detail }]) => ({
+    prefix: detail,
+    hiddenWith: type === "artist" ? null : section,
+    table: "people",
+    type,
+    title: "name",
+    text: "bio",
+    image: "profile_image",
+    ogType: "profile",
+  })),
+  {
+    prefix: "artwork",
+    table: "artworks",
+    title: "title",
+    text: "description",
+    image: "featured_image",
+    ogType: "website",
+  },
 ];
 
-for (const [
-  prefix,
-  table,
-  titleColumn,
-  textColumn,
-  imageColumn,
-  type,
-] of DETAIL_PAGES) {
+for (const page of DETAIL_PAGES) {
   router.get(
-    `/${prefix}/:slug`,
+    `/${page.prefix}/:slug`,
     asyncHandler(async (req, res, next) => {
       const { rows } = await query(
-        `SELECT ${titleColumn} AS title, ${textColumn} AS description,
-                ${imageColumn} AS image${table === "artworks" ? ", images" : ""}
-         FROM ${table} WHERE slug = $1 AND is_visible = TRUE`,
-        [req.params.slug]
+        `SELECT ${page.title} AS title, ${page.text} AS description,
+                ${page.image} AS image${page.table === "artworks" ? ", images" : ""}
+         FROM ${page.table}
+         WHERE slug = $1 AND is_visible = TRUE ${page.type ? "AND type = $2" : ""}`,
+        page.type ? [req.params.slug, page.type] : [req.params.slug]
       );
       const item = rows[0];
       if (!item) return next(); // falls through to the 404 handler
@@ -154,11 +178,11 @@ for (const [
         item.image || (Array.isArray(item.images) ? item.images[0] : null);
       sendSharePage(res, {
         base: siteUrl(req),
-        path: `/${prefix}/${encodeURIComponent(req.params.slug)}`,
+        path: `/${page.prefix}/${encodeURIComponent(req.params.slug)}`,
         title: item.title,
         description: item.description,
         image: shareImage(image, siteUrl(req)),
-        type,
+        type: page.ogType,
       });
     })
   );
@@ -169,11 +193,15 @@ router.get(
   "/sitemap.xml",
   asyncHandler(async (req, res) => {
     const base = siteUrl(req);
-    const [pages, exhibitions, artists, artworks] = await Promise.all([
+    const [pages, ...items] = await Promise.all([
       query("SELECT page_name, is_visible FROM page_content"),
-      query("SELECT slug, updated_at FROM exhibitions WHERE is_visible = TRUE"),
-      query("SELECT slug, updated_at FROM artists WHERE is_visible = TRUE"),
-      query("SELECT slug, updated_at FROM artworks WHERE is_visible = TRUE"),
+      ...DETAIL_PAGES.map(({ table, type }) =>
+        query(
+          `SELECT slug, updated_at FROM ${table}
+           WHERE is_visible = TRUE ${type ? "AND type = $1" : ""}`,
+          type ? [type] : []
+        )
+      ),
     ]);
 
     const hidden = new Set(
@@ -182,18 +210,15 @@ router.get(
     const entries = Object.entries(PAGES)
       .filter(([, { name }]) => !hidden.has(name))
       .map(([path]) => ({ path }));
-    for (const [prefix, rows] of [
-      ["exhibition", exhibitions.rows],
-      ["artist", artists.rows],
-      ["artwork", artworks.rows],
-    ]) {
-      for (const row of rows) {
+    DETAIL_PAGES.forEach(({ prefix, hiddenWith }, index) => {
+      if (hidden.has(hiddenWith)) return;
+      for (const row of items[index].rows) {
         entries.push({
           path: `/${prefix}/${encodeURIComponent(row.slug)}`,
           lastmod: row.updated_at,
         });
       }
-    }
+    });
 
     const urls = entries
       .map(

@@ -4,14 +4,15 @@ import { Container } from "@/components/PageLayout";
 import { usePageDataFromDB } from "@/hooks/usePageDataFromDB";
 import { useHeroImages } from "@/hooks/useHeroImages";
 import { formatDate } from "@/lib/dates";
+import { eventPath } from "@/lib/events";
 import { slideSeconds } from "@/lib/slideshow";
-import type { ExhibitionSummary } from "@/components/ExhibitionCard";
+import type { EventSummary } from "@/components/EventCard";
 
 /**
  * Full-screen photo (the admin's hero images) with the gallery name and a
  * link to the next exhibition.
  */
-const Hero = ({ next }: { next?: ExhibitionSummary }) => {
+const Hero = ({ next }: { next?: EventSummary }) => {
   const { homeSettings } = usePageDataFromDB();
   const { heroImages } = useHeroImages();
   const tagline = homeSettings?.description?.split("\n")[0];
@@ -45,7 +46,7 @@ const Hero = ({ next }: { next?: ExhibitionSummary }) => {
 
           {next && (
             <Link
-              to={`/exhibition/${next.slug}`}
+              to={eventPath(next)}
               className="group flex max-w-[300px] flex-col gap-1.5 border-l border-white pl-5"
             >
               <span className="eyebrow text-white/80">

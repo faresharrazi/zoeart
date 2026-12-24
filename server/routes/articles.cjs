@@ -10,23 +10,39 @@ const {
 
 const router = express.Router();
 
+// The article with the details of the event it is about
+const withEvent = async (article) => {
+  const event = await DatabaseService.findById("events", article.event_id);
+  return {
+    ...article,
+    event_type: event?.type || null,
+    event_title: event?.title || null,
+    event_slug: event?.slug || null,
+    start_date: event?.start_date || null,
+    end_date: event?.end_date || null,
+    location: event?.location || null,
+    curator: event?.curator || null,
+  };
+};
+
 // GET /api/articles - Get all published articles (public)
 router.get(
   "/",
   asyncHandler(async (req, res) => {
     // Drafts are only listed for logged-in requests through /api/admin
-    const { rows: articlesWithExhibitions } = await query(
-      `SELECT a.*, e.title AS exhibition_title, e.slug AS exhibition_slug,
+    const { rows: articles } = await query(
+      `SELECT a.*, e.type AS event_type, e.title AS event_title,
+              e.slug AS event_slug, e.featured_image AS event_image,
               e.start_date, e.end_date
        FROM articles a
-       LEFT JOIN exhibitions e ON e.id = a.exhibition_id
+       LEFT JOIN events e ON e.id = a.event_id
        ${req.isAdminRequest ? "" : "WHERE a.is_published = TRUE"}
        ORDER BY ${req.isAdminRequest ? "a.created_at" : "a.published_at"} DESC`
     );
 
     res.json({
       success: true,
-      data: articlesWithExhibitions,
+      data: articles,
     });
   })
 );
@@ -36,7 +52,7 @@ router.get(
   "/:id",
   asyncHandler(async (req, res) => {
     const { id } = req.params;
-    
+
     // Find published article by ID
     const article = await DatabaseService.findOne("articles", {
       id: parseInt(id),
@@ -47,58 +63,32 @@ router.get(
       throw new NotFoundError("Article not found");
     }
 
-    // Get exhibition details
-    const exhibition = await DatabaseService.findById("exhibitions", article.exhibition_id);
-    
-    const articleWithExhibition = {
-      ...article,
-      exhibition_title: exhibition?.title || null,
-      exhibition_slug: exhibition?.slug || null,
-      start_date: exhibition?.start_date || null,
-      end_date: exhibition?.end_date || null,
-      location: exhibition?.location || null,
-      curator: exhibition?.curator || null,
-    };
-
     res.json({
       success: true,
-      data: articleWithExhibition,
+      data: await withEvent(article),
     });
   })
 );
 
-// GET /api/articles/exhibition/:exhibitionId - Get article for specific exhibition (public)
+// GET /api/articles/event/:eventId - Get the article of an exhibition, conference or workshop (public)
 router.get(
-  "/exhibition/:exhibitionId",
+  "/event/:eventId",
   asyncHandler(async (req, res) => {
-    const { exhibitionId } = req.params;
-    
-    // Find published article for this exhibition
+    const { eventId } = req.params;
+
+    // Find published article for this event
     const article = await DatabaseService.findOne("articles", {
-      exhibition_id: parseInt(exhibitionId),
+      event_id: parseInt(eventId),
       is_published: true
     });
 
     if (!article) {
-      throw new NotFoundError("No article found for this exhibition");
+      throw new NotFoundError("No article found for this event");
     }
-
-    // Get exhibition details
-    const exhibition = await DatabaseService.findById("exhibitions", article.exhibition_id);
-    
-    const articleWithExhibition = {
-      ...article,
-      exhibition_title: exhibition?.title || null,
-      exhibition_slug: exhibition?.slug || null,
-      start_date: exhibition?.start_date || null,
-      end_date: exhibition?.end_date || null,
-      location: exhibition?.location || null,
-      curator: exhibition?.curator || null,
-    };
 
     res.json({
       success: true,
-      data: articleWithExhibition,
+      data: await withEvent(article),
     });
   })
 );
@@ -111,7 +101,7 @@ router.post(
   authenticateToken,
   asyncHandler(async (req, res) => {
     const {
-      exhibition_id,
+      event_id,
       title,
       content,
       featured_image,
@@ -121,24 +111,24 @@ router.post(
     } = req.body;
 
     // Validate required fields
-    if (!exhibition_id || !title || !content) {
-      throw new ValidationError("Exhibition ID, title, and content are required");
+    if (!event_id || !title || !content) {
+      throw new ValidationError("An event, a title and some content are required");
     }
 
-    // Check if exhibition exists
-    const exhibition = await DatabaseService.findById("exhibitions", exhibition_id);
-    if (!exhibition) {
-      throw new NotFoundError("Exhibition not found");
+    // Check if the event exists
+    const event = await DatabaseService.findById("events", event_id);
+    if (!event) {
+      throw new NotFoundError("Event not found");
     }
 
-    // Check if article already exists for this exhibition
-    const existingArticle = await DatabaseService.findOne("articles", { exhibition_id });
+    // Check if article already exists for this event
+    const existingArticle = await DatabaseService.findOne("articles", { event_id });
     if (existingArticle) {
-      throw new ValidationError("Article already exists for this exhibition");
+      throw new ValidationError(`“${event.title.trim()}” already has an article`);
     }
 
     const articleData = {
-      exhibition_id: parseInt(exhibition_id),
+      event_id: parseInt(event_id),
       title,
       content,
       featured_image: featured_image || null,

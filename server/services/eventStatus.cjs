@@ -1,5 +1,6 @@
-// An exhibition's status follows its dates, in the gallery's time zone:
-// upcoming before it opens, current while it runs, past once it has closed.
+// An event's status (exhibition, conference or workshop) follows its dates, in
+// the gallery's time zone: upcoming before it opens, current while it runs,
+// past once it has closed.
 // Without a closing date it counts as a one-day event. The status chosen in
 // the admin is only used when there are no dates at all.
 const GALLERY_TIME_ZONE = "Europe/Athens";

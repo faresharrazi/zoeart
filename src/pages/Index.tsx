@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import ExhibitionStrip from "@/components/ExhibitionStrip";
+import EventStrip from "@/components/EventStrip";
 import Hero from "@/components/Hero";
 import NewsletterForm from "@/components/NewsletterForm";
 import { Container, PageLayout } from "@/components/PageLayout";
@@ -7,6 +7,8 @@ import { useApi } from "@/hooks/useApi";
 import { usePageDataFromDB } from "@/hooks/usePageDataFromDB";
 import { useSeo } from "@/hooks/useSeo";
 import { apiClient } from "@/lib/apiClient";
+import { EVENT_TYPES } from "@/lib/events";
+import type { EventType, GalleryEvent } from "@/types/api";
 
 // Soonest first
 const byStartDate = (
@@ -14,12 +16,23 @@ const byStartDate = (
   b: { start_date: string | null }
 ) => (a.start_date || "9999").localeCompare(b.start_date || "9999");
 
+/** Events of a type that is only on the home page while its page is shown. */
+const useOptionalEvents = (type: EventType) => {
+  const { pageData } = usePageDataFromDB();
+  const visible = pageData[EVENT_TYPES[type].section]?.isVisible === true;
+  const { data = [] } = useApi<GalleryEvent[]>(
+    async () => (visible ? apiClient.getEvents(type) : []),
+    [type, visible]
+  );
+  return data.filter((e) => e.status !== "past").sort(byStartDate);
+};
+
 const Index = () => {
   const { homeSettings, pageData } = usePageDataFromDB();
   useSeo({ description: homeSettings?.description });
 
   const { data: exhibitions = [] } = useApi(
-    () => apiClient.getExhibitions(),
+    () => apiClient.getEvents("exhibition"),
     []
   );
   const onView = exhibitions
@@ -28,28 +41,35 @@ const Index = () => {
   const upcoming = exhibitions
     .filter((e) => e.status === "upcoming")
     .sort(byStartDate);
+  const conferences = useOptionalEvents("conference");
+  const workshops = useOptionalEvents("workshop");
   const about = pageData.about;
+
+  // Each row only appears when it has events
+  const strips = [
+    {
+      type: "exhibition" as const,
+      title: "On view now",
+      events: onView,
+      showStatus: false, // the title says it
+    },
+    { type: "exhibition" as const, title: "Upcoming", events: upcoming },
+    { type: "conference" as const, title: "Conferences", events: conferences },
+    { type: "workshop" as const, title: "Workshops", events: workshops },
+  ].filter(({ events }) => events.length > 0);
 
   return (
     <PageLayout overlayNav>
       <Hero next={onView[0] ?? upcoming[0]} />
 
-      {/* Each section only appears when it has exhibitions */}
-      {onView.length > 0 && (
-        <ExhibitionStrip
-          title="On view now"
-          exhibitions={onView}
-          showStatus={false}
+      {strips.map((strip, index) => (
+        <EventStrip
+          key={strip.title}
+          {...strip}
+          // Closer to the row above
+          className={index > 0 ? "pt-0 md:pt-0" : undefined}
         />
-      )}
-      {upcoming.length > 0 && (
-        <ExhibitionStrip
-          title="Upcoming"
-          exhibitions={upcoming}
-          // Closer to "On view now" when both are shown
-          className={onView.length > 0 ? "pt-0 md:pt-0" : undefined}
-        />
-      )}
+      ))}
 
       {about?.isVisible !== false && about?.description && (
         <section className="bg-ink text-paper">

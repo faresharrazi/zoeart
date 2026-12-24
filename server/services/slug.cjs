@@ -40,12 +40,18 @@ const slugify = (text) =>
     .slice(0, 180);
 
 // A slug for `table` that no other row uses: "title", then "title-2", ...
+// With `type`, only rows of that type count (events and people).
 // `table` is always a constant from our code, never user input.
-const uniqueSlug = async (table, wanted, excludeId = null) => {
-  const base = slugify(wanted) || "item";
+const uniqueSlug = async (table, wanted, { excludeId = null, type } = {}) => {
+  let base = slugify(wanted) || "item";
+  // Only digits would be read as an id: "2027" becomes "workshop-2027"
+  if (/^\d+$/.test(base))
+    base = `${slugify(type || table.slice(0, -1))}-${base}`;
   const { rows } = await query(
-    `SELECT slug FROM ${table} WHERE (slug = $1 OR slug LIKE $1 || '-%') AND id IS DISTINCT FROM $2::int`,
-    [base, excludeId]
+    `SELECT slug FROM ${table}
+     WHERE (slug = $1 OR slug LIKE $1 || '-%') AND id IS DISTINCT FROM $2::int
+       ${type ? "AND type = $3" : ""}`,
+    type ? [base, excludeId, type] : [base, excludeId]
   );
   const taken = new Set(rows.map((r) => r.slug));
   if (!taken.has(base)) return base;

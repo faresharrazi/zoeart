@@ -35,7 +35,7 @@ const toArtwork = (artwork, isAdminRequest) => ({
 const SELECT_WITH_ARTIST = `
   SELECT w.*, a.name AS artist_name, a.slug AS artist_slug, a.is_visible AS artist_visible
   FROM artworks w
-  LEFT JOIN artists a ON a.id = w.artist_id`;
+  LEFT JOIN people a ON a.id = w.artist_id`;
 
 // List artworks, optionally for one artist (?artist=<id or slug>).
 // Hidden artworks are only included for admin requests.
@@ -85,7 +85,7 @@ router.get(
     let artist = null;
     if (artwork.artist_id && (artwork.artist_visible || req.isAdminRequest)) {
       const result = await query(
-        "SELECT id, name, slug, specialty, profile_image FROM artists WHERE id = $1",
+        "SELECT id, name, slug, specialty, profile_image FROM people WHERE id = $1",
         [artwork.artist_id]
       );
       artist = result.rows[0] || null;
@@ -137,7 +137,7 @@ router.put(
       data.slug = await uniqueSlug(
         "artworks",
         data.slug || data.title || before.title,
-        before.id
+        { excludeId: before.id }
       );
     }
 
@@ -149,7 +149,7 @@ router.put(
   })
 );
 
-// Delete artwork (admin only), removing it from exhibitions and artists
+// Delete artwork (admin only), removing it from events and people
 router.delete(
   "/:id",
   authenticateToken,
@@ -163,13 +163,13 @@ router.delete(
       );
       if (rows[0]) {
         await DatabaseService.removeIdFromLists(
-          "exhibitions",
+          "events",
           "assigned_artworks",
           id,
           client
         );
         await DatabaseService.removeIdFromLists(
-          "artists",
+          "people",
           "assigned_artworks",
           id,
           client

@@ -12,31 +12,29 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import RichTextEditor from "@/components/ui/rich-text-editor";
+import { useApi } from "@/hooks/useApi";
 import { useToast } from "@/hooks/use-toast";
-import { apiClient } from "@/lib/apiClient";
+import { apiClient, errorMessage } from "@/lib/apiClient";
+import { EVENT_TYPE_LIST, EVENT_TYPES } from "@/lib/events";
 import type { Article } from "@/hooks/useArticles";
-import type { Exhibition } from "@/types/api";
+import type { EventType, GalleryEvent } from "@/types/api";
 import { AdminPage, Panel } from "../AdminUI";
 
 interface ArticleFormProps {
   /** The article to edit, or null to write a new one */
   article: Article | null;
-  exhibitions: Exhibition[];
   onSaved: () => void;
   onCancel: () => void;
 }
 
-/** Write or edit the article shown on an exhibition's page. */
-const ArticleForm = ({
-  article,
-  exhibitions,
-  onSaved,
-  onCancel,
-}: ArticleFormProps) => {
+/** Write or edit the article shown on an event's page. */
+const ArticleForm = ({ article, onSaved, onCancel }: ArticleFormProps) => {
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({
-    exhibition_id: article ? article.exhibition_id.toString() : "",
+    // What the article is about: first the type of event, then which one
+    event_type: (article?.event_type ?? "") as EventType | "",
+    event_id: article ? article.event_id.toString() : "",
     title: article?.title ?? "",
     content: article?.content ?? "",
     media_files: article?.media_files ?? ([] as string[]),
@@ -48,8 +46,28 @@ const ArticleForm = ({
     value: string | boolean | string[]
   ) => setFormData((prev) => ({ ...prev, [field]: value }));
 
+  const { event_type: eventType } = formData;
+  const info = eventType ? EVENT_TYPES[eventType] : null;
+  const {
+    data: events = [],
+    loading: loadingEvents,
+    error: eventsError,
+  } = useApi<GalleryEvent[]>(
+    async () => (eventType ? apiClient.getAdminEvents(eventType) : []),
+    [eventType]
+  );
+  const eventPlaceholder = !info
+    ? "Choose a type first"
+    : loadingEvents
+      ? "Loading…"
+      : eventsError
+        ? `Couldn't load the ${info.many}`
+        : events.length === 0
+          ? `No ${info.many} yet`
+          : `Choose ${info.a}`;
+
   const complete =
-    Boolean(formData.exhibition_id) &&
+    Boolean(formData.event_id) &&
     Boolean(formData.title) &&
     Boolean(formData.content);
 
@@ -57,7 +75,8 @@ const ArticleForm = ({
     if (!complete) {
       toast({
         title: "Some details are missing",
-        description: "Choose an exhibition and add a title and some content.",
+        description:
+          "Choose what the article is about and add a title and some content.",
         variant: "destructive",
       });
       return;
@@ -75,7 +94,7 @@ const ArticleForm = ({
             is_published: formData.is_published,
           })
         : await apiClient.createArticle({
-            exhibition_id: parseInt(formData.exhibition_id),
+            event_id: parseInt(formData.event_id),
             title: formData.title,
             content: formData.content,
             media_files,
@@ -94,7 +113,11 @@ const ArticleForm = ({
       }
     } catch (error) {
       console.error("Error saving article:", error);
-      toast({ title: "Couldn't save the article", variant: "destructive" });
+      toast({
+        title: "Couldn't save the article",
+        description: errorMessage(error, "Please try again."),
+        variant: "destructive",
+      });
     } finally {
       setSaving(false);
     }
@@ -106,7 +129,7 @@ const ArticleForm = ({
       description={
         article
           ? article.title
-          : "Once published, the article appears on its exhibition's page."
+          : "Once published, the article appears on the page of its exhibition, conference or workshop."
       }
       onBack={onCancel}
       backLabel="Back to articles"
@@ -145,24 +168,47 @@ const ArticleForm = ({
 
         <Panel title="Settings" bodyClassName="space-y-6">
           <div className="space-y-2">
-            <Label htmlFor="article-exhibition">Exhibition</Label>
+            <Label htmlFor="article-event-type">Type of event</Label>
             <Select
-              value={formData.exhibition_id}
-              onValueChange={(value) =>
-                handleInputChange("exhibition_id", value)
+              value={eventType}
+              onValueChange={(value: EventType) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  event_type: value,
+                  event_id: "",
+                }))
               }
               disabled={!!article}
             >
-              <SelectTrigger id="article-exhibition">
-                <SelectValue placeholder="Choose an exhibition" />
+              <SelectTrigger id="article-event-type">
+                <SelectValue placeholder="Choose a type" />
               </SelectTrigger>
               <SelectContent>
-                {exhibitions.map((exhibition) => (
-                  <SelectItem
-                    key={exhibition.id}
-                    value={exhibition.id.toString()}
-                  >
-                    {exhibition.title}
+                {EVENT_TYPE_LIST.map((type) => (
+                  <SelectItem key={type} value={type}>
+                    {EVENT_TYPES[type].label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="article-event">{info?.label ?? "Event"}</Label>
+            <Select
+              // Starts empty again when another type is chosen
+              key={eventType}
+              value={formData.event_id}
+              onValueChange={(value) => handleInputChange("event_id", value)}
+              disabled={!!article || loadingEvents || events.length === 0}
+            >
+              <SelectTrigger id="article-event" className="text-left">
+                <SelectValue placeholder={eventPlaceholder} />
+              </SelectTrigger>
+              <SelectContent>
+                {events.map((event) => (
+                  <SelectItem key={event.id} value={event.id.toString()}>
+                    {event.title}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -177,7 +223,9 @@ const ArticleForm = ({
           <div className="flex items-start justify-between gap-4 border-t pt-5">
             <div className="space-y-1">
               <Label htmlFor="article-published">Published</Label>
-              <p className="text-xs text-mist">Shown on the exhibition page.</p>
+              <p className="text-xs text-mist">
+                Shown on the {info?.one ?? "event"} page.
+              </p>
             </div>
             <Switch
               id="article-published"

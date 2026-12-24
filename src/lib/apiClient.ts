@@ -4,22 +4,26 @@ import type {
   AnalyticsSummary,
   AdminUser,
   Article,
-  Artist,
-  ArtistInput,
-  ArtistSummary,
   Artwork,
   ArtworkInput,
   ContactInfo,
-  Exhibition,
-  ExhibitionInput,
+  EventInput,
+  EventType,
+  GalleryEvent,
   HeroImage,
   NewsletterSubscriber,
   OpeningHour,
   PageContentResponse,
   Partner,
+  Person,
+  PersonInput,
+  PersonSummary,
+  PersonType,
   SessionUser,
   UploadedImage,
 } from "@/types/api";
+import { EVENT_TYPES } from "@/lib/events";
+import { PERSON_TYPES } from "@/lib/people";
 
 // In development Vite proxies /api to the Express server (see vite.config.ts).
 const API_BASE_URL = "/api";
@@ -38,21 +42,21 @@ export const normalizeImageUrl = (value: unknown): string => {
   return `${API_BASE_URL}/files/${value}`;
 };
 
-const normalizeArtist = <T extends Pick<ArtistSummary, "profile_image">>(
-  artist: T
+const normalizePerson = <T extends Pick<PersonSummary, "profile_image">>(
+  person: T
 ): T => ({
-  ...artist,
-  profile_image: normalizeImageUrl(artist.profile_image) || null,
+  ...person,
+  profile_image: normalizeImageUrl(person.profile_image) || null,
 });
 
-const normalizeExhibition = (exhibition: Exhibition): Exhibition => ({
-  ...exhibition,
-  featured_image: normalizeImageUrl(exhibition.featured_image) || null,
-  gallery_images: Array.isArray(exhibition.gallery_images)
-    ? exhibition.gallery_images.map(normalizeImageUrl).filter(Boolean)
+const normalizeEvent = (event: GalleryEvent): GalleryEvent => ({
+  ...event,
+  featured_image: normalizeImageUrl(event.featured_image) || null,
+  gallery_images: Array.isArray(event.gallery_images)
+    ? event.gallery_images.map(normalizeImageUrl).filter(Boolean)
     : [],
-  artists: Array.isArray(exhibition.artists)
-    ? exhibition.artists.map(normalizeArtist)
+  artists: Array.isArray(event.artists)
+    ? event.artists.map(normalizePerson)
     : undefined,
 });
 
@@ -192,70 +196,79 @@ class ApiClient {
     });
   }
 
-  // Exhibitions
-  async getExhibitions() {
-    const data = await this.request<Exhibition[]>("/exhibitions");
-    return data.map(normalizeExhibition);
-  }
-
-  async getExhibition(idOrSlug: number | string) {
-    const data = await this.request<Exhibition>(
-      `/exhibitions/${encodeURIComponent(idOrSlug)}`
+  // Events: exhibitions, conferences and workshops, each at their own address
+  // (/exhibitions, /conferences, /workshops)
+  async getEvents(type: EventType) {
+    const data = await this.request<GalleryEvent[]>(
+      `/${EVENT_TYPES[type].section}`
     );
-    return normalizeExhibition(data);
+    return data.map(normalizeEvent);
   }
 
-  async getAdminExhibitions() {
-    const data = await this.request<Exhibition[]>("/admin/exhibitions");
-    return data.map(normalizeExhibition);
-  }
-
-  createExhibition(data: ExhibitionInput) {
-    return this.send("/admin/exhibitions", "POST", data);
-  }
-
-  updateExhibition(id: number, data: ExhibitionInput) {
-    return this.send(`/admin/exhibitions/${id}`, "PUT", data);
-  }
-
-  deleteExhibition(id: number) {
-    return this.send(`/admin/exhibitions/${id}`, "DELETE");
-  }
-
-  toggleExhibitionVisibility(id: number, isVisible: boolean) {
-    return this.send(`/admin/exhibitions/${id}/visibility`, "PATCH", {
-      is_visible: isVisible,
-    });
-  }
-
-  // Artists
-  async getArtists() {
-    const data = await this.request<Artist[]>("/artists");
-    return data.map(normalizeArtist);
-  }
-
-  async getArtist(idOrSlug: number | string) {
-    const data = await this.request<Artist>(
-      `/artists/${encodeURIComponent(idOrSlug)}`
+  async getEvent(type: EventType, idOrSlug: number | string) {
+    const data = await this.request<GalleryEvent>(
+      `/${EVENT_TYPES[type].section}/${encodeURIComponent(idOrSlug)}`
     );
-    return normalizeArtist(data);
+    return normalizeEvent(data);
   }
 
-  async getAdminArtists() {
-    const data = await this.request<Artist[]>("/admin/artists");
-    return data.map(normalizeArtist);
+  async getAdminEvents(type: EventType) {
+    const data = await this.request<GalleryEvent[]>(
+      `/admin/${EVENT_TYPES[type].section}`
+    );
+    return data.map(normalizeEvent);
   }
 
-  createArtist(data: ArtistInput) {
-    return this.send("/admin/artists", "POST", data);
+  createEvent(type: EventType, data: EventInput) {
+    return this.send(`/admin/${EVENT_TYPES[type].section}`, "POST", data);
   }
 
-  updateArtist(id: number, data: ArtistInput) {
-    return this.send(`/admin/artists/${id}`, "PUT", data);
+  updateEvent(type: EventType, id: number, data: EventInput) {
+    return this.send(`/admin/${EVENT_TYPES[type].section}/${id}`, "PUT", data);
   }
 
-  deleteArtist(id: number) {
-    return this.send(`/admin/artists/${id}`, "DELETE");
+  deleteEvent(type: EventType, id: number) {
+    return this.send(`/admin/${EVENT_TYPES[type].section}/${id}`, "DELETE");
+  }
+
+  toggleEventVisibility(type: EventType, id: number, isVisible: boolean) {
+    return this.send(
+      `/admin/${EVENT_TYPES[type].section}/${id}/visibility`,
+      "PATCH",
+      { is_visible: isVisible }
+    );
+  }
+
+  // People: artists and board members (/artists, /board)
+  async getPeople(type: PersonType) {
+    const data = await this.request<Person[]>(`/${PERSON_TYPES[type].section}`);
+    return data.map(normalizePerson);
+  }
+
+  async getPerson(type: PersonType, idOrSlug: number | string) {
+    const data = await this.request<Person>(
+      `/${PERSON_TYPES[type].section}/${encodeURIComponent(idOrSlug)}`
+    );
+    return normalizePerson(data);
+  }
+
+  async getAdminPeople(type: PersonType) {
+    const data = await this.request<Person[]>(
+      `/admin/${PERSON_TYPES[type].section}`
+    );
+    return data.map(normalizePerson);
+  }
+
+  createPerson(type: PersonType, data: PersonInput) {
+    return this.send(`/admin/${PERSON_TYPES[type].section}`, "POST", data);
+  }
+
+  updatePerson(type: PersonType, id: number, data: PersonInput) {
+    return this.send(`/admin/${PERSON_TYPES[type].section}/${id}`, "PUT", data);
+  }
+
+  deletePerson(type: PersonType, id: number) {
+    return this.send(`/admin/${PERSON_TYPES[type].section}/${id}`, "DELETE");
   }
 
   // Artworks
@@ -273,7 +286,7 @@ class ApiClient {
     );
     return {
       ...normalizeArtwork(data),
-      artist: data.artist ? normalizeArtist(data.artist) : null,
+      artist: data.artist ? normalizePerson(data.artist) : null,
     };
   }
 
@@ -465,7 +478,11 @@ class ApiClient {
 
   // Analytics
   /** Records a page view (see src/components/PageViewTracker.tsx) */
-  trackPageView(data: { path: string; referrer?: string; utm_source?: string }) {
+  trackPageView(data: {
+    path: string;
+    referrer?: string;
+    utm_source?: string;
+  }) {
     return fetch(`${API_BASE_URL}/analytics/pageview`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -516,9 +533,9 @@ class ApiClient {
   }
 
   // Articles
-  getArticleByExhibition(exhibitionId: number) {
+  getArticleByEvent(eventId: number) {
     return this.request<{ success: boolean; data: Article }>(
-      `/articles/exhibition/${exhibitionId}`
+      `/articles/event/${eventId}`
     );
   }
 
@@ -529,7 +546,7 @@ class ApiClient {
   }
 
   createArticle(articleData: {
-    exhibition_id: number;
+    event_id: number;
     title: string;
     content: string;
     featured_image?: string;

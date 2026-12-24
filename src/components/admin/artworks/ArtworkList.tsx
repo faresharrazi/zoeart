@@ -35,7 +35,8 @@ interface Artwork {
   id: string;
   title: string;
   slug: string;
-  artist_id: number;
+  /** null once the artist has been deleted */
+  artist_id: number | null;
   artist_name: string;
   year: number;
   medium: string;
@@ -79,7 +80,7 @@ const ArtworkList = ({
       ].some((text) => text.toLowerCase().includes(search));
 
       const matchesArtist =
-        artistFilter === "all" || artwork.artist_id.toString() === artistFilter;
+        artistFilter === "all" || String(artwork.artist_id) === artistFilter;
 
       const matchesVisibility =
         visibilityFilter === "all" ||
@@ -96,7 +97,7 @@ const ArtworkList = ({
   const availableArtists = useMemo(() => {
     const uniqueArtists = new Map<number, { id: number; name: string }>();
     artworks.forEach((artwork) => {
-      if (!uniqueArtists.has(artwork.artist_id)) {
+      if (artwork.artist_id && !uniqueArtists.has(artwork.artist_id)) {
         uniqueArtists.set(artwork.artist_id, {
           id: artwork.artist_id,
           name: artwork.artist_name,

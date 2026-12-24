@@ -16,7 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiClient, errorMessage } from "@/lib/apiClient";
 import { imageUrl } from "@/lib/images";
 import { AdminPage, FormSection } from "../AdminUI";
-import type { Artist } from "@/types/api";
+import type { Person } from "@/types/api";
 
 interface Artwork {
   id: string;
@@ -35,7 +35,7 @@ interface Artwork {
 
 interface ArtworkFormProps {
   artwork?: Artwork;
-  artists: Artist[];
+  artists: Person[];
   onSave: (artwork: Artwork) => void;
   onCancel: () => void;
   isEditing: boolean;

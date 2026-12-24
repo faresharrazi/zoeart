@@ -28,7 +28,7 @@
       "destination": "server/index.cjs"
     },
     {
-      "source": "/:kind(exhibition|artist|artwork)/:slug",
+      "source": "/:kind(exhibition|conference|workshop|artist|board|artwork)/:slug",
       "has": [
         {
           "type": "header",
@@ -39,7 +39,7 @@
       "destination": "server/index.cjs"
     },
     {
-      "source": "/:page(exhibitions|artists|collection|about|contact)",
+      "source": "/:page(exhibitions|conferences|workshops|artists|board|collection|about|contact)",
       "has": [
         {
           "type": "header",

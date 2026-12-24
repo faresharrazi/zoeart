@@ -1,6 +1,10 @@
 require("dotenv").config({ path: [".env.local", ".env"], quiet: true });
 
 const { Pool } = require("pg");
+const {
+  EVENT_TYPES,
+  PERSON_TYPES,
+} = require("../server/config/contentTypes.cjs");
 
 // Copies the public content of the live site (through its API) into a LOCAL
 // database, so local development shows real exhibitions, texts and contact
@@ -39,6 +43,19 @@ const cleanContent = (content) =>
 const day = (value) => (value ? String(value).slice(0, 10) : null);
 const json = (value) => JSON.stringify(value ?? []);
 
+// Everything of each type, e.g. /conferences and /workshops, with its type.
+// Older versions of the site don't have all of them.
+const getAllTypes = async (types) =>
+  (
+    await Promise.all(
+      Object.entries(types).map(async ([type, { section }]) =>
+        ((await getJson(`/${section}`, { optional: true })) || []).map(
+          (item) => ({ ...item, type })
+        )
+      )
+    )
+  ).flat();
+
 async function importLiveContent() {
   const connectionString = process.env.DATABASE_URL || "";
   if (!/@(localhost|127\.0\.0\.1)[:/]/.test(connectionString)) {
@@ -50,43 +67,36 @@ async function importLiveContent() {
   console.log(`Reading public content from ${SITE}...`);
   const [
     pages,
-    exhibitions,
-    artists,
+    events,
+    people,
     artworks,
+    articles,
     heroImages,
     aboutBlocks,
     hours,
   ] = await Promise.all([
     getJson("/page-content"),
-    getJson("/exhibitions"),
-    getJson("/artists"),
+    getAllTypes(EVENT_TYPES),
+    getAllTypes(PERSON_TYPES),
     getJson("/artworks"),
+    getJson("/articles").then(({ data }) => data),
     getJson("/hero-images"),
     getJson("/about-blocks"),
     getJson("/working-hours"),
   ]);
-  const articles = (
-    await Promise.all(
-      exhibitions.map((e) =>
-        getJson(`/articles/exhibition/${e.id}`, { optional: true })
-      )
-    )
-  )
-    .filter(Boolean)
-    .map((response) => response.data);
 
   const pool = new Pool({ connectionString });
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     await client.query(
-      "TRUNCATE articles, exhibitions, artworks, artists, hero_images, about_blocks RESTART IDENTITY CASCADE"
+      "TRUNCATE articles, events, artworks, people, hero_images, about_blocks RESTART IDENTITY CASCADE"
     );
 
-    for (const a of artists) {
+    for (const a of people) {
       await client.query(
-        `INSERT INTO artists (id, name, slug, bio, specialty, profile_image, social_media, assigned_artworks, is_visible)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        `INSERT INTO people (id, name, slug, bio, specialty, profile_image, social_media, assigned_artworks, is_visible, type)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
           a.id,
           a.name,
@@ -97,6 +107,7 @@ async function importLiveContent() {
           JSON.stringify(a.social_media || {}),
           json(a.assigned_artworks),
           a.is_visible !== false,
+          a.type,
         ]
       );
     }
@@ -109,7 +120,7 @@ async function importLiveContent() {
           w.id,
           w.title,
           w.slug,
-          artists.some((a) => a.id === w.artist_id) ? w.artist_id : null,
+          people.some((a) => a.id === w.artist_id) ? w.artist_id : null,
           w.year,
           w.medium,
           w.size,
@@ -120,12 +131,12 @@ async function importLiveContent() {
         ]
       );
     }
-    for (const e of exhibitions) {
+    for (const e of events) {
       await client.query(
-        `INSERT INTO exhibitions (id, title, slug, description, start_date, end_date, location, curator, status,
+        `INSERT INTO events (id, title, slug, description, start_date, end_date, location, curator, status,
            featured_image, gallery_images, assigned_artists, assigned_artworks, call_for_artists, cta_link,
-           press_media_name, press_media_link, is_visible)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+           press_media_name, press_media_link, is_visible, type)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
         [
           e.id,
           e.title,
@@ -145,16 +156,20 @@ async function importLiveContent() {
           e.press_media_name,
           e.press_media_link,
           e.is_visible !== false,
+          e.type,
         ]
       );
     }
     for (const a of articles) {
+      const eventId = a.event_id ?? a.exhibition_id; // older versions
+      // An article can belong to an event that is hidden, which isn't copied
+      if (!events.some((e) => e.id === eventId)) continue;
       await client.query(
-        `INSERT INTO articles (id, exhibition_id, title, content, featured_image, media_files, author, published_at, is_published)
+        `INSERT INTO articles (id, event_id, title, content, featured_image, media_files, author, published_at, is_published)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, TRUE)`,
         [
           a.id,
-          a.exhibition_id,
+          eventId,
           a.title,
           a.content,
           liveImage(a.featured_image),
@@ -233,9 +248,9 @@ async function importLiveContent() {
 
     // Keep id sequences ahead of the imported ids
     for (const table of [
-      "artists",
+      "people",
       "artworks",
-      "exhibitions",
+      "events",
       "articles",
       "hero_images",
       "about_blocks",
@@ -247,7 +262,7 @@ async function importLiveContent() {
 
     await client.query("COMMIT");
     console.log(
-      `Imported ${exhibitions.length} exhibitions, ${artists.length} artists, ${artworks.length} artworks, ` +
+      `Imported ${events.length} events, ${people.length} people, ${artworks.length} artworks, ` +
         `${articles.length} articles, ${(heroImages.data || []).length} hero images, ` +
         `${(aboutBlocks.data || []).length} about blocks, page texts and contact details`
     );

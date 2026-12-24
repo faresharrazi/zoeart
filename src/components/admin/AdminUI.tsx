@@ -4,6 +4,7 @@
  * actions and confirmations.
  */
 import { forwardRef, type ComponentType, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { ArrowLeft, Loader2, Search, Trash2 } from "lucide-react";
 import {
   AlertDialog,
@@ -23,6 +24,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { usePageDataFromDB } from "@/hooks/usePageDataFromDB";
 import { imageUrl } from "@/lib/images";
 import { cn } from "@/lib/utils";
 
@@ -76,6 +78,36 @@ export const AdminPage = ({
     {children}
   </div>
 );
+
+/**
+ * A section's description, or a note with a link to the setting while its
+ * page is hidden from the website.
+ */
+export const SectionDescription = ({
+  page,
+  title,
+  children,
+}: {
+  /** The page's page_content name */
+  page: string;
+  title: string;
+  children: ReactNode;
+}) => {
+  const { pageData } = usePageDataFromDB();
+  if (pageData[page]?.isVisible !== false) return <>{children}</>;
+  return (
+    <>
+      The {title} page is hidden from the website for now.{" "}
+      <Link
+        to={`/admin?section=pages&page=${page}`}
+        className="font-medium text-ink underline underline-offset-4 hover:text-stone"
+      >
+        Show it
+      </Link>{" "}
+      when it's ready.
+    </>
+  );
+};
 
 /** White box with an optional heading row. */
 export const Panel = ({

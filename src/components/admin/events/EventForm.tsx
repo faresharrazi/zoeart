@@ -14,13 +14,14 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiClient, errorMessage } from "@/lib/apiClient";
-import { statusFromDates } from "@/lib/exhibitions";
+import { EVENT_TYPES, statusFromDates } from "@/lib/events";
 import { imageUrl } from "@/lib/images";
 import { cn } from "@/lib/utils";
-import type { Artist, Artwork } from "@/types/api";
+import type { Artwork, EventStatus, EventType, Person } from "@/types/api";
 import { AdminPage, FormSection, IconAction } from "../AdminUI";
 
-interface Exhibition {
+/** An event as edited in the admin */
+export interface EventData {
   id: string;
   title: string;
   slug: string;
@@ -29,7 +30,7 @@ interface Exhibition {
   endDate: string;
   location: string;
   curator: string;
-  status: "upcoming" | "current" | "past";
+  status: EventStatus;
   featuredImage?: string;
   galleryImages: string[];
   assignedArtists: string[];
@@ -41,11 +42,12 @@ interface Exhibition {
   isVisible?: boolean;
 }
 
-interface ExhibitionFormProps {
-  exhibition?: Exhibition;
-  artists: Artist[];
+interface EventFormProps {
+  type: EventType;
+  event?: EventData;
+  artists: Person[];
   artworks: Artwork[];
-  onSave: (exhibition: Exhibition) => void;
+  onSave: () => void;
   onCancel: () => void;
   isEditing: boolean;
 }
@@ -160,17 +162,21 @@ const ChecklistField = ({
   );
 };
 
-const ExhibitionForm = ({
-  exhibition,
+/** Create or edit an exhibition, conference or workshop. */
+const EventForm = ({
+  type,
+  event,
   artists,
   artworks,
   onSave,
   onCancel,
   isEditing,
-}: ExhibitionFormProps) => {
+}: EventFormProps) => {
   const { toast } = useToast();
-  const [formData, setFormData] = useState<Partial<Exhibition>>(
-    exhibition || {
+  const { one, many, label, title, detailPath, current, example } =
+    EVENT_TYPES[type];
+  const [formData, setFormData] = useState<Partial<EventData>>(
+    event || {
       title: "",
       description: "",
       startDate: "",
@@ -195,7 +201,7 @@ const ExhibitionForm = ({
   const posterInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
 
-  const update = (change: Partial<Exhibition>) =>
+  const update = (change: Partial<EventData>) =>
     setFormData((data) => ({ ...data, ...change }));
   // With an opening date the status follows the dates (as on the server)
   const autoStatus = statusFromDates(formData.startDate, formData.endDate);
@@ -212,7 +218,7 @@ const ExhibitionForm = ({
     try {
       setSaving(true);
 
-      const exhibitionData = {
+      const eventData = {
         title: formData.title,
         // Empty: the server builds a unique slug from the title/name
         slug: formData.slug || "",
@@ -233,21 +239,18 @@ const ExhibitionForm = ({
         is_visible: formData.isVisible !== false,
       };
 
-      if (isEditing && exhibition?.id) {
-        await apiClient.updateExhibition(
-          parseInt(exhibition.id),
-          exhibitionData
-        );
+      if (isEditing && event?.id) {
+        await apiClient.updateEvent(type, parseInt(event.id), eventData);
       } else {
-        await apiClient.createExhibition(exhibitionData);
+        await apiClient.createEvent(type, eventData);
       }
 
-      onSave(formData as Exhibition);
-      toast({ title: isEditing ? "Exhibition saved" : "Exhibition created" });
+      onSave();
+      toast({ title: `${label} ${isEditing ? "saved" : "created"}` });
     } catch (error) {
-      console.error("Error saving exhibition:", error);
+      console.error(`Error saving ${one}:`, error);
       toast({
-        title: "Couldn't save the exhibition",
+        title: `Couldn't save the ${one}`,
         description: errorMessage(error, "Please try again."),
         variant: "destructive",
       });
@@ -317,7 +320,7 @@ const ExhibitionForm = ({
       </Button>
       <Button onClick={handleSave} disabled={saving}>
         {saving && <Loader2 className="animate-spin" aria-hidden="true" />}
-        {saving ? "Saving…" : isEditing ? "Save changes" : "Create exhibition"}
+        {saving ? "Saving…" : isEditing ? "Save changes" : `Create ${one}`}
       </Button>
     </>
   );
@@ -325,19 +328,19 @@ const ExhibitionForm = ({
   return (
     <AdminPage
       onBack={onCancel}
-      backLabel="Back to exhibitions"
-      title={isEditing ? "Edit exhibition" : "New exhibition"}
+      backLabel={`Back to ${many}`}
+      title={`${isEditing ? "Edit" : "New"} ${one}`}
       description={
         isEditing
-          ? exhibition?.title
-          : "Fill in the details, then create the exhibition."
+          ? event?.title
+          : `Fill in the details, then create the ${one}.`
       }
       actions={actions}
     >
       <div className="space-y-10 pt-2">
         <FormSection
           title="Basics"
-          description="The dates set the status: upcoming before the opening, on view until the closing date, then past. Upcoming and on-view exhibitions are also shown on the home page."
+          description={`The dates set the status: upcoming before the opening, “${current.toLowerCase()}” until the closing date, then past. Until they are past, ${many} are also shown on the home page${type === "exhibition" ? "" : ` while the ${title} page is on the website`}.`}
         >
           <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
             <Field
@@ -353,7 +356,7 @@ const ExhibitionForm = ({
                 id="title"
                 value={formData.title || ""}
                 onChange={(e) => update({ title: e.target.value })}
-                placeholder="e.g. Grace in Threads"
+                placeholder={example}
                 required
               />
             </Field>
@@ -364,19 +367,19 @@ const ExhibitionForm = ({
               hint="Leave empty to create it from the title."
               className="sm:col-span-2"
             >
-              <div className="relative">
+              <div className="flex items-center rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
                 <span
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-mist"
+                  className="shrink-0 pl-3 text-sm text-mist"
                   aria-hidden="true"
                 >
-                  /exhibition/
+                  {detailPath}/
                 </span>
                 <Input
                   id="slug"
                   value={formData.slug || ""}
                   onChange={(e) => update({ slug: e.target.value })}
-                  placeholder="grace-in-threads"
-                  className="pl-[5.6rem]"
+                  placeholder="made-from-the-title"
+                  className="h-[38px] border-0 pl-0.5 focus-visible:ring-0 focus-visible:ring-offset-0"
                 />
               </div>
             </Field>
@@ -392,7 +395,7 @@ const ExhibitionForm = ({
             >
               <Select
                 value={autoStatus ?? formData.status ?? "upcoming"}
-                onValueChange={(value: "upcoming" | "current" | "past") =>
+                onValueChange={(value: EventStatus) =>
                   update({ status: value })
                 }
                 disabled={autoStatus !== null}
@@ -402,7 +405,7 @@ const ExhibitionForm = ({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="upcoming">Upcoming</SelectItem>
-                  <SelectItem value="current">On view now</SelectItem>
+                  <SelectItem value="current">{current}</SelectItem>
                   <SelectItem value="past">Past</SelectItem>
                 </SelectContent>
               </Select>
@@ -463,7 +466,7 @@ const ExhibitionForm = ({
 
         <FormSection
           title="Description"
-          description="The introduction shown on the exhibition page and in the Cards view of the Exhibitions page."
+          description={`The introduction shown on the ${one} page and in the Cards view of the ${title} page.`}
         >
           <Label htmlFor="description" className="sr-only">
             Description
@@ -472,14 +475,14 @@ const ExhibitionForm = ({
             id="description"
             value={formData.description || ""}
             onChange={(e) => update({ description: e.target.value })}
-            placeholder="What the exhibition is about"
+            placeholder={`What the ${one} is about`}
             rows={7}
           />
         </FormSection>
 
         <FormSection
           title="Images"
-          description="The main image is used on cards and at the top of the exhibition page; a portrait poster works best. Gallery images appear further down the page."
+          description={`The main image is used on cards and at the top of the ${one} page; a portrait poster works best. Gallery images appear further down the page.`}
         >
           <div className="space-y-8">
             <div className="space-y-3">
@@ -626,7 +629,7 @@ const ExhibitionForm = ({
 
         <FormSection
           title="Artists & artworks"
-          description="The artists and works taking part, linked from the exhibition page."
+          description={`The artists and works taking part. The artists are listed on the ${one} page.`}
         >
           <div className="grid gap-6 xl:grid-cols-2">
             <ChecklistField
@@ -655,7 +658,7 @@ const ExhibitionForm = ({
 
         <FormSection
           title="Links"
-          description="Optional buttons on the exhibition page: an open call for artists and a press release to download."
+          description={`Optional buttons on the ${one} page: an open call for artists and a press release to download.`}
         >
           <div className="space-y-6">
             <div className="space-y-4">
@@ -724,4 +727,4 @@ const ExhibitionForm = ({
   );
 };
 
-export default ExhibitionForm;
+export default EventForm;
