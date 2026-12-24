@@ -280,6 +280,25 @@ const PageContentManagement = () => {
                 </p>
               )}
 
+              {page.id === "board" && (
+                <p className="flex gap-2.5 rounded-xl border bg-white px-5 py-4 text-sm text-stone">
+                  <Info
+                    className="mt-0.5 size-4 shrink-0 text-mist"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Members and the sections they are grouped in are edited in{" "}
+                    <Link
+                      to="/admin?section=board"
+                      className="font-medium text-ink underline underline-offset-4 hover:text-stone"
+                    >
+                      Board
+                    </Link>
+                    .
+                  </span>
+                </p>
+              )}
+
               {page.id === "home" && (
                 <Panel
                   title="Photos"

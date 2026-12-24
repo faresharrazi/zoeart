@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ExternalLink, Eye, EyeOff, Pencil, Plus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,7 +11,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { apiClient } from "@/lib/apiClient";
 import { PERSON_TYPES, personPath } from "@/lib/people";
-import type { PersonType } from "@/types/api";
+import type { BoardSection, PersonType } from "@/types/api";
 import {
   AdminPage,
   ConfirmDelete,
@@ -31,6 +31,9 @@ import type { PersonData } from "./PersonForm";
 interface PersonListProps {
   type: PersonType;
   people: PersonData[];
+  sections: BoardSection[];
+  /** Shown above the list */
+  children?: ReactNode;
   onEdit: (person: PersonData) => void;
   onAdd: () => void;
   onRefresh: () => void;
@@ -63,6 +66,8 @@ const PersonAvatar = ({ person }: { person: PersonData }) =>
 const PersonList = ({
   type,
   people,
+  sections,
+  children,
   onEdit,
   onAdd,
   onRefresh,
@@ -148,6 +153,8 @@ const PersonList = ({
         </Button>
       }
     >
+      {children}
+
       <div className="flex flex-col gap-3 sm:flex-row">
         <SearchField
           value={searchTerm}
@@ -223,7 +230,14 @@ const PersonList = ({
         ) : (
           <ListPanel>
             {filteredPeople.map((person) => {
-              const detail = person.specialty || person.bio;
+              const detail = [
+                person.specialty || person.bio,
+                ...sections
+                  .filter((s) => s.member_ids.includes(Number(person.id)))
+                  .map((s) => s.title),
+              ]
+                .filter(Boolean)
+                .join(" · ");
               return (
                 <ListRow key={person.id}>
                   <PersonAvatar person={person} />

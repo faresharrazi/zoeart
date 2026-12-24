@@ -1,7 +1,7 @@
 -- Sample content for local development only. Never run this against
 -- production. Images are Cloudinary's public demo assets.
 
-TRUNCATE articles, events, artworks, people, hero_images, about_blocks RESTART IDENTITY CASCADE;
+TRUNCATE articles, events, artworks, people, board_sections, hero_images, about_blocks RESTART IDENTITY CASCADE;
 
 INSERT INTO people (type, name, slug, bio, specialty, profile_image, social_media, assigned_artworks, is_visible) VALUES
 ('artist', 'Eleni Markou', 'eleni-markou', 'Athens-based painter working with layered pigment and light.', 'Painting',
@@ -11,6 +11,11 @@ INSERT INTO people (type, name, slug, bio, specialty, profile_image, social_medi
 ('artist', 'Hidden Artist', 'hidden-artist', 'Not yet announced.', 'Mixed media', '', '{}', '["4"]', FALSE),
 ('board_member', 'Maria Ioannou', 'maria-ioannou', 'Leads the board and the gallery''s partnerships.', 'Chair', '', '{"linkedin": "https://linkedin.com/in/example"}', '[]', TRUE),
 ('board_member', 'Nikos Pappas', 'nikos-pappas', 'Looks after the gallery''s finances.', 'Treasurer', '', '{}', '[]', TRUE);
+
+INSERT INTO board_sections (title, sort_order) VALUES ('Board of Trustees', 1), ('Advisory Board', 2);
+INSERT INTO board_section_members (section_id, person_id)
+SELECT s.id, p.id FROM board_sections s JOIN people p
+  ON (s.title, p.slug) IN (('Board of Trustees', 'maria-ioannou'), ('Board of Trustees', 'nikos-pappas'), ('Advisory Board', 'nikos-pappas'));
 
 INSERT INTO artworks (title, slug, artist_id, year, medium, size, description, images, featured_image, is_visible) VALUES
 ('Urban Light', 'urban-light', 1, 2024, 'Oil on canvas', '100 x 80 cm', 'A study of evening light.',

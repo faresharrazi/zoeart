@@ -17,8 +17,9 @@ import { apiClient, errorMessage } from "@/lib/apiClient";
 import { imageUrl } from "@/lib/images";
 import { PERSON_TYPES } from "@/lib/people";
 import { getSocialMediaIcon } from "@/lib/socialMediaIcons";
-import type { PersonType } from "@/types/api";
+import type { BoardSection, PersonType } from "@/types/api";
 import { AdminPage, FormSection, IconAction } from "../AdminUI";
+import ChecklistField from "../ChecklistField";
 
 /** An artist or board member as edited in the admin */
 export interface PersonData {
@@ -36,6 +37,8 @@ export interface PersonData {
 interface PersonFormProps {
   type: PersonType;
   person?: PersonData;
+  /** Sections of the Board page (board members only) */
+  sections: BoardSection[];
   onSave: () => void;
   onCancel: () => void;
   isEditing: boolean;
@@ -64,6 +67,7 @@ const PLACEHOLDERS: Record<string, string> = {
 const PersonForm = ({
   type,
   person,
+  sections,
   onSave,
   onCancel,
   isEditing,
@@ -91,6 +95,11 @@ const PersonForm = ({
       assignedArtworks: [],
       isVisible: true,
     }
+  );
+  const [sectionIds, setSectionIds] = useState<string[]>(() =>
+    sections
+      .filter((s) => s.member_ids.some((id) => String(id) === person?.id))
+      .map((s) => String(s.id))
   );
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -121,6 +130,9 @@ const PersonForm = ({
         social_media: formData.socialMedia || {},
         assigned_artworks: formData.assignedArtworks || [],
         is_visible: formData.isVisible !== false,
+        ...(type === "board_member" && {
+          section_ids: sectionIds.map(Number),
+        }),
       };
 
       if (isEditing && person?.id) {
@@ -265,6 +277,24 @@ const PersonForm = ({
             </div>
           </div>
         </FormSection>
+
+        {type === "board_member" && (
+          <FormSection
+            title="Sections"
+            description="Where they appear on the Board page. Sections are created in the Board section of the admin."
+          >
+            <ChecklistField
+              label="Sections"
+              emptyText="No sections yet. The Board page shows all members in one list."
+              options={sections.map((section) => ({
+                id: String(section.id),
+                label: section.title,
+              }))}
+              selected={sectionIds}
+              onChange={setSectionIds}
+            />
+          </FormSection>
+        )}
 
         <FormSection
           title="Photo"

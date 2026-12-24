@@ -11,6 +11,7 @@
   `schema.sql`; they are already part of it and are never run again.
 - Exhibitions, conferences and workshops are rows of `events`; artists and
   board members are rows of `people`. Their `type` column tells them apart.
+  `board_sections` are the titled groups of the Board page.
   The views `exhibitions` and `artists`, and `articles.exhibition_id` with its
   trigger, only exist for the version of the site from before December 2026; a
   later migration can drop them.

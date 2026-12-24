@@ -53,7 +53,15 @@ const Index = () => {
       events: onView,
       showStatus: false, // the title says it
     },
-    { type: "exhibition" as const, title: "Upcoming", events: upcoming },
+    {
+      type: "exhibition" as const,
+      // Says which ones when the other rows are there too
+      title:
+        conferences.length > 0 || workshops.length > 0
+          ? "Upcoming exhibitions"
+          : "Upcoming",
+      events: upcoming,
+    },
     { type: "conference" as const, title: "Conferences", events: conferences },
     { type: "workshop" as const, title: "Workshops", events: workshops },
   ].filter(({ events }) => events.length > 0);

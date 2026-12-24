@@ -6,6 +6,7 @@ import type {
   Article,
   Artwork,
   ArtworkInput,
+  BoardSection,
   ContactInfo,
   EventInput,
   EventType,
@@ -453,6 +454,31 @@ class ApiClient {
     return this.send<OpeningHour[]>("/admin/working-hours", "PUT", {
       workingHours: rows,
     });
+  }
+
+  // Sections of the Board page
+  getBoardSections() {
+    return this.request<BoardSection[]>("/board-sections");
+  }
+
+  getAdminBoardSections() {
+    return this.request<BoardSection[]>("/admin/board-sections");
+  }
+
+  createBoardSection(data: Omit<BoardSection, "id">) {
+    return this.send("/admin/board-sections", "POST", data);
+  }
+
+  updateBoardSection(id: number, data: Partial<Omit<BoardSection, "id">>) {
+    return this.send(`/admin/board-sections/${id}`, "PUT", data);
+  }
+
+  deleteBoardSection(id: number) {
+    return this.send(`/admin/board-sections/${id}`, "DELETE");
+  }
+
+  reorderBoardSections(ids: number[]) {
+    return this.send("/admin/board-sections/reorder", "PATCH", { ids });
   }
 
   // Partners (footer logos)
